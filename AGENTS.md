@@ -46,14 +46,14 @@ python manage.py compilemessages                  # *.mo ignored by git — requ
   - **`results/`** — MeOS live results (main app)
   - **`ochecklist/`** — O'checklist Android app YAML report receiver
   - **`meosmip/`** — serveur MIP interrogé par MeOS (relais des puces et DNS)
-- **`results/`** — MeOS tables `mop*` are NOT managed by Django (models use `managed=False`). MeOS creates and manages them directly (tables can also be created with `setup_db`). Django manages only `MeosTutorial` and `CompetitionConfig` (`db_table = results_competitionconfig`), with migrations `0001`→`0010` (some migrations are historical leftovers of former `mop*` models; `0008` ne met à jour que l’état Django pour les clés primaires composites, aucun SQL ; `0009` ajoute `CompetitionConfig.score_race` pour les courses au score ; `0010` ajoute `CompetitionConfig.ochecklist_token`, secret de la page et de l’URL d’envoi O'checklist propres à chaque course).
+- **`results/`** — MeOS tables `mop*` are NOT managed by Django (models use `managed=False`). MeOS creates and manages them directly (tables can also be created with `setup_db`). Django manages only `MeosTutorial` and `CompetitionConfig` (`db_table = results_competitionconfig`), with migrations `0001`→`0011` (some migrations are historical leftovers of former `mop*` models; `0008` ne met à jour que l’état Django pour les clés primaires composites, aucun SQL ; `0009` ajoute `CompetitionConfig.score_race` pour les courses au score ; `0010` ajoute `CompetitionConfig.ochecklist_token`, secret de la page O'checklist ; `0011` ajoute `CompetitionConfig.ochecklist_code`, code court de l'URL d'envoi `/o/<code>`).
 - **`ochecklist/`** — Tables ARE managed by Django (`managed=True`), with standard `0001_initial.py`, `0002` (adds `OchecklistRunner.start_type`, `OchecklistChangeLog.ticked_off`) and `0003` (adds `OchecklistReport.cid`).
 - **`meosmip/`** — Tables ARE managed by Django (`managed=True`), migration `0001` : `MipRaceConfig` (`cid` → `relay_dns`, opt-in par course) et `MipUpdate` (file d’attente des puces/statuts lue par MeOS).
 - **MOP endpoint**: `POST /mop/update/` (XML, from MeOS) — app `results/`
 - **MIP endpoint**: `GET /mip/<api_key>/` (URL secrète, aucun mot de passe) **ou** `GET /mip/` (en-têtes `Pwd`/`Competition` : clé API de la course ou `MOP_PASSWORD` global + numéro de course) — app `meosmip/` ; répond un document `MIPData` avec les mises à jour postérieures au curseur `lastid` (en-tête `lastid` ou paramètre `?lastid=`), une `<entry>` par concurrent regroupant `<card>` et/ou `<status>`
 - **Health endpoint**: `GET /health/` ou `GET /health` (mêmes deux notations que `mop/update`, sans 301 `APPEND_SLASH`) — `results.health_check`, nom `results:health_check` ; `SELECT 1` sur la DB, répond `200 {"status": "ok", "db": "ok"}` ou `503 {"status": "error", "db": "error"}`
-- **O'checklist endpoint**: `POST /ochecklist/update/<token>` **ou** `POST /ochecklist/update/<token>/` (YAML v1.5/v1.6, from O'checklist Android app) — app `ochecklist/`
-  - Le jeton est propre à la course (`CompetitionConfig.ochecklist_token`) : il associe le rapport à un `cid`. La page de suivi est `/ochecklist/<token>/` (détail `/ochecklist/<token>/<id>/`, coureur `/ochecklist/<token>/runner/<id>/`). L’ancienne page générique `/ochecklist/` et l’ancienne URL `/ochecklist/update/` n’existent plus ; le jeton est généré à la première ouverture de `/gestion-course/<token>/` (`ensure_ochecklist_token`) et régénérable depuis cette page.
+- **O'checklist endpoint**: `POST /o/<code>` **ou** `POST /o/<code>/` (YAML v1.5/v1.6, from O'checklist Android app) — app `ochecklist/`
+  - Le **code d'envoi** (`CompetitionConfig.ochecklist_code`, 8 caractères sans ambiguïté) est propre à la course et sert uniquement à l'URL courte `/o/<code>` saisie à la main dans l'application. La **page de suivi** utilise le jeton long `/ochecklist/<token>/` (détail `/ochecklist/<token>/<id>/`, coureur `/ochecklist/<token>/runner/<id>/`). L’ancienne page générique `/ochecklist/` et l’ancienne URL `/ochecklist/update/<token>` n’existent plus ; jeton et code sont générés à la première ouverture de `/gestion-course/<token>/` (`ensure_ochecklist_credentials`) et régénérables ensemble depuis cette page.
   - Les rapports orphelins (`cid=NULL`, antérieurs à la migration `0003`) restent visibles uniquement dans l’admin Django.
   - Accepts the app's full and incremental reports: `Runner.StartType` (`Fixed`/`Free`), `ChangeLog.TickedOff`, `DNS`, `LateStart`, `NewCard`, `Comment`, `NewRunner`
   - Upserts runners by IOF id, then bib, then name; a partial report never deletes absent runners
@@ -160,9 +160,10 @@ MeOSDjango/
 ├── ochecklist/                        # App Django — Rapports de départ O'checklist
 │   ├── models.py                      # OchecklistReport, OchecklistRunner,
 │   │                                  # OchecklistChangeLog (managed=True) ; cid sur le rapport
-│   ├── views.py                       # ochecklist_update (POST, jeton), race_home,
+│   ├── views.py                       # ochecklist_update (POST, code court), race_home,
 │   │                                  # report_detail, runner_detail, report_version, clear_reports
-│   ├── urls.py                        # /ochecklist/update/<token>[/], /ochecklist/<token>/…
+│   ├── urls.py                        # /ochecklist/<token>/… (page de suivi)
+│   ├── upload_urls.py                 # /o/<code>[/] (envoi Android, URL courte)
 │   ├── admin.py                       # Admin Django (3 modèles)
 │   ├── apps.py
 │   ├── migrations/

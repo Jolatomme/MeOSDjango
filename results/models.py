@@ -304,6 +304,16 @@ class CompetitionConfig(models.Model):
             "Secret de la page et de l'URL d'envoi O'checklist de cette course"
         ),
     )
+    ochecklist_code = models.CharField(
+        max_length=12,
+        unique=True,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("code O'checklist"),
+        help_text=gettext_lazy(
+            "Code court de l'URL d'envoi, à saisir dans l'application Android"
+        ),
+    )
     score_race = models.BooleanField(
         default=False,
         verbose_name=gettext_lazy("course au score"),

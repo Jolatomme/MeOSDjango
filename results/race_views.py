@@ -34,9 +34,9 @@ from .iof_importer import (
 )
 from .models import CompetitionConfig, Mopcompetition
 from .services import (
-    create_race, delete_race, ensure_ochecklist_token, regenerate_api_key,
-    regenerate_manage_token, regenerate_ochecklist_token,
-    save_org_logo, delete_org_logo,
+    create_race, delete_race, ensure_ochecklist_credentials,
+    regenerate_api_key, regenerate_manage_token,
+    regenerate_ochecklist_credentials, save_org_logo, delete_org_logo,
 )
 from .utils import absolute_url
 
@@ -118,7 +118,7 @@ def _manage_context(request, config, form, competition=None,
     if race_mode not in ('meos', 'iof'):
         race_mode = 'meos'
 
-    ensure_ochecklist_token(config)
+    ensure_ochecklist_credentials(config)
     mip_config = mip_services.get_race_config(config.cid)
 
     if config.api_key:
@@ -151,7 +151,7 @@ def _manage_context(request, config, form, competition=None,
             request,
             reverse(
                 'ochecklist_update',
-                kwargs={'token': config.ochecklist_token},
+                kwargs={'code': config.ochecklist_code},
             ),
         ),
         'mip_url': absolute_url(request, mip_path),
@@ -359,7 +359,7 @@ class RaceManageView(View):
         if action == 'regenerate_ochecklist':
             # La page et l'URL d'envoi O'checklist meurent immédiatement.
             mode = _race_mode(request.POST)
-            regenerate_ochecklist_token(config)
+            regenerate_ochecklist_credentials(config)
             return redirect(
                 f"{request.path}?ok=ochecklist{_race_mode_query(mode)}"
             )

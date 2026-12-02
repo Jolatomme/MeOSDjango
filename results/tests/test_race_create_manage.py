@@ -59,6 +59,7 @@ def _config(cid=9, token='jeton-prive-abc', api_key='k' * 43,
     return SimpleNamespace(
         cid=cid, manage_token=token, api_key=api_key,
         ochecklist_token='jeton-ochecklist',
+        ochecklist_code='k7m2p9xd',
         score_race=score_race, save=MagicMock(),
     )
 
@@ -456,10 +457,10 @@ class TestRaceManageView:
         assert response['Location'] == '/gestion-course/nouveau-jeton/?ok=link'
         mock_regen.assert_called_once_with(config)
 
-    @patch('results.race_views.regenerate_ochecklist_token', return_value='nouveau-jeton')
+    @patch('results.race_views.regenerate_ochecklist_credentials', return_value='nouveau-jeton')
     @patch('results.race_views.CompetitionConfig')
     def test_post_regenere_url_ochecklist(self, MockConfig, mock_regen):
-        """Régénérer le jeton O'checklist invalide page et URL d'envoi."""
+        """Régénérer les accès O'checklist invalide page et URL d'envoi."""
         config = _config()
         MockConfig.objects.filter.return_value.first.return_value = config
 
@@ -1056,7 +1057,7 @@ class TestPublicSiteUrl:
         assert 'https://jolatomme.alwaysdata.net/mop/update/' in content
         assert 'https://jolatomme.alwaysdata.net/gestion-course/jeton-prive-abc/' in content
         assert 'https://jolatomme.alwaysdata.net/ochecklist/jeton-ochecklist/' in content
-        assert 'https://jolatomme.alwaysdata.net/ochecklist/update/jeton-ochecklist/' in content
+        assert 'https://jolatomme.alwaysdata.net/o/k7m2p9xd' in content
         assert 'https://jolatomme.alwaysdata.net/mip/' + 'k' * 43 + '/' in content
         assert 'http://testserver/' not in content
 
@@ -1076,7 +1077,7 @@ class TestPublicSiteUrl:
         assert 'http://testserver/mop/update/' in content
         assert 'http://testserver/gestion-course/jeton-prive-abc/' in content
         assert 'http://testserver/ochecklist/jeton-ochecklist/' in content
-        assert 'http://testserver/ochecklist/update/jeton-ochecklist/' in content
+        assert 'http://testserver/o/k7m2p9xd' in content
         assert 'http://testserver/mip/' + 'k' * 43 + '/' in content
 
 
@@ -1185,9 +1186,7 @@ class TestManageHelpers:
         assert context['ochecklist_url'].endswith(
             '/ochecklist/jeton-ochecklist/'
         )
-        assert context['ochecklist_update_url'].endswith(
-            '/ochecklist/update/jeton-ochecklist/'
-        )
+        assert context['ochecklist_update_url'].endswith('/o/k7m2p9xd')
         assert context['mip_url'].endswith('/mip/' + 'k' * 43 + '/')
         assert context['relay_dns'] is False
 
@@ -1199,6 +1198,16 @@ class TestManageHelpers:
         assert config.ochecklist_token
         config.save.assert_called_once_with(
             update_fields=['ochecklist_token'],
+        )
+
+    def test_manage_context_genere_code_ochecklist_manquant(self):
+        from results.race_views import _manage_context
+        config = _config()
+        config.ochecklist_code = None
+        _manage_context(rf().get('/'), config, MagicMock())
+        assert config.ochecklist_code
+        config.save.assert_called_once_with(
+            update_fields=['ochecklist_code'],
         )
 
     @patch('results.race_views.inspect_iof_result_list')

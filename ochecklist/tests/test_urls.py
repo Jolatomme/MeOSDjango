@@ -20,6 +20,7 @@ from ochecklist.views import (
 )
 
 TOKEN = 'jeton-de-test'
+CODE = 'k7m2p9xd'
 
 
 # ─── Tests résolution d'URL ───────────────────────────────────────────────────
@@ -28,20 +29,20 @@ class TestURLResolution:
     """Vérifie que chaque URL résout vers la bonne fonction de vue."""
 
     def test_update_url_resout(self):
-        match = resolve(f'/ochecklist/update/{TOKEN}/')
+        match = resolve(f'/o/{CODE}/')
         assert match.func is ochecklist_update
-        assert match.kwargs == {'token': TOKEN}
+        assert match.kwargs == {'code': CODE}
 
     def test_update_url_sans_slash_resout(self):
         """L'app Android peut être configurée sans slash final."""
-        match = resolve(f'/ochecklist/update/{TOKEN}')
+        match = resolve(f'/o/{CODE}')
         assert match.func is ochecklist_update
-        assert match.kwargs == {'token': TOKEN}
+        assert match.kwargs == {'code': CODE}
 
     def test_update_url_nom(self):
         assert reverse(
-            'ochecklist_update', kwargs={'token': TOKEN},
-        ) == f'/ochecklist/update/{TOKEN}/'
+            'ochecklist_update', kwargs={'code': CODE},
+        ) == f'/o/{CODE}'
 
     def test_race_home_url_resout(self):
         match = resolve(f'/ochecklist/{TOKEN}/')
@@ -96,9 +97,11 @@ class TestURLResolution:
         ) == f'/ochecklist/{TOKEN}/runner/3/'
 
     def test_anciennes_urls_supprimees(self):
-        """La page générique de tous les rapports n'existe plus."""
+        """La page générique et l'ancienne URL d'envoi n'existent plus."""
         with pytest.raises(Resolver404):
             resolve('/ochecklist/')
+        with pytest.raises(Resolver404):
+            resolve(f'/ochecklist/update/{TOKEN}/')
 
 
 # ─── Tests reverse avec kwargs ────────────────────────────────────────────────
@@ -120,7 +123,7 @@ class TestURLReverse:
         assert url == f'/ochecklist/{TOKEN}/runner/456/'
 
     def test_update_kwargs_vides(self):
-        """L'URL update exige le jeton de la course."""
+        """L'URL update exige le code d'envoi de la course."""
         with pytest.raises(NoReverseMatch):
             reverse('ochecklist_update', kwargs={})
 
@@ -130,9 +133,9 @@ class TestURLReverse:
 class TestURLPatterns:
     """Vérifie l'intégrité de la liste urlpatterns."""
 
-    def test_7_routes(self):
+    def test_5_routes(self):
         from ochecklist.urls import urlpatterns
-        assert len(urlpatterns) == 7
+        assert len(urlpatterns) == 5
 
     def test_toutes_les_noms_distincts(self):
         from ochecklist.urls import urlpatterns
@@ -143,10 +146,22 @@ class TestURLPatterns:
         from ochecklist.urls import urlpatterns
         names = sorted([p.name for p in urlpatterns if p.name])
         assert names == sorted([
-            'ochecklist_update',
             'ochecklist_race_home',
             'ochecklist_clear_reports',
             'ochecklist_version',
             'ochecklist_report_detail',
             'ochecklist_runner_detail',
         ])
+
+
+class TestUploadURLPatterns:
+    """Routes courtes /o/<code> saisies dans l'application Android."""
+
+    def test_deux_routes_avec_et_sans_slash(self):
+        from ochecklist.upload_urls import urlpatterns
+        assert len(urlpatterns) == 2
+
+    def test_reverse_sans_slash(self):
+        from ochecklist.upload_urls import urlpatterns
+        assert urlpatterns[0].name == 'ochecklist_update'
+        assert reverse('ochecklist_update', kwargs={'code': CODE}) == f'/o/{CODE}'

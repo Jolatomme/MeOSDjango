@@ -17,6 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import ngettext
 from results.models import CompetitionConfig, Mopcompetition
+from results.services import ensure_ochecklist_credentials
 from results.utils import absolute_url
 from .models import OchecklistReport, OchecklistRunner, OchecklistChangeLog
 
@@ -33,6 +34,18 @@ CHANGELOG_KEYS = ('TickedOff', 'DNS', 'LateStart', 'NewCard', 'Comment', 'NewRun
 def _config_for_token(token):
     """Configuration de course associée au jeton O'checklist, ou 404."""
     return get_object_or_404(CompetitionConfig, ochecklist_token=token)
+
+
+def normalize_ochecklist_code(code):
+    """Normalise un code saisi à la main (espaces, majuscules)."""
+    return (code or '').strip().lower()
+
+
+def _config_for_code(code):
+    """Configuration de course associée au code d'envoi, ou 404."""
+    return get_object_or_404(
+        CompetitionConfig, ochecklist_code=normalize_ochecklist_code(code),
+    )
 
 
 def _competition_for_config(config):
@@ -180,9 +193,9 @@ def _relay_to_mip(report, cid):
 
 @csrf_exempt
 @require_POST
-def ochecklist_update(request, token):
-    """Endpoint to receive O'checklist YAML data via HTTP POST"""
-    config = _config_for_token(token)
+def ochecklist_update(request, code):
+    """Endpoint to receive O'checklist YAML data via HTTP POST."""
+    config = _config_for_code(code)
 
     # Optional security header authentication (separate from checksum)
     security_header_key = getattr(settings, 'OCHECKLIST_HEADER_KEY', '')
@@ -467,6 +480,9 @@ def report_version(request, token):
 def race_home(request, token):
     """Page O'checklist d'une course : rapports reçus et URL d'envoi."""
     config = _config_for_token(token)
+    # Une course ancienne peut n'avoir que le jeton de page : on garantit le
+    # code court avant d'afficher l'URL d'envoi.
+    ensure_ochecklist_credentials(config)
     competition = _competition_for_config(config)
     reports = (
         OchecklistReport.objects.filter(cid=config.cid)
@@ -479,7 +495,7 @@ def race_home(request, token):
         'reports': reports,
         'update_url': absolute_url(
             request,
-            reverse('ochecklist_update', kwargs={'token': token}),
+            reverse('ochecklist_update', kwargs={'code': config.ochecklist_code}),
         ),
         'ochecklist_version': build_report_version(cid=config.cid),
     })

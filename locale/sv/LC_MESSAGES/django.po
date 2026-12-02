@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 09:51+0100\n"
+"POT-Creation-Date: 2026-12-02 08:04+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -34,7 +34,7 @@ msgstr "vidarebefordra DNS"
 msgid "Relayer les statuts DNS de l'atelier de départ vers MeOS"
 msgstr "Vidarebefordra DNS-statusar från startkontrollen till MeOS"
 
-#: meosmip/models.py:26 meosmip/models.py:89 results/models.py:316
+#: meosmip/models.py:26 meosmip/models.py:89 results/models.py:326
 msgid "créée le"
 msgstr "skapad"
 
@@ -137,7 +137,7 @@ msgstr ""
 #: ochecklist/templates/ochecklist/race_home.html:17
 #: results/templates/results/race_manage.html:241
 #: results/templates/results/race_manage.html:257
-#: results/templates/results/race_manage.html:270
+#: results/templates/results/race_manage.html:273
 msgid "Copier l’URL"
 msgstr "Kopiera URL:en"
 
@@ -379,7 +379,7 @@ msgstr "Tillhörande rapport"
 msgid "Retour au rapport"
 msgstr "Tillbaka till rapporten"
 
-#: ochecklist/views.py:506
+#: ochecklist/views.py:522
 #, python-format
 msgid "%(n)s rapport supprimé."
 msgid_plural "%(n)s rapports supprimés."
@@ -388,18 +388,18 @@ msgstr[1] "%(n)s rapporter borttagna."
 
 #: results/admin.py:32 results/forms.py:86
 #: results/templates/results/race_create.html:91
-#: results/templates/results/race_manage.html:372
+#: results/templates/results/race_manage.html:375
 msgid "Site web de l'organisateur"
 msgstr "Arrangörens webbplats"
 
 #: results/admin.py:44 results/forms.py:122 results/forms.py:132
 #: results/templates/results/race_create.html:134
-#: results/templates/results/race_manage.html:413
+#: results/templates/results/race_manage.html:416
 msgid "Logo de l'organisateur"
 msgstr "Arrangörens logotyp"
 
 #: results/admin.py:47 results/templates/results/race_create.html:146
-#: results/templates/results/race_manage.html:444
+#: results/templates/results/race_manage.html:447
 msgid "SVG, PNG ou JPEG — 2 Mo maximum."
 msgstr "SVG, PNG eller JPEG — högst 2 MB."
 
@@ -415,35 +415,35 @@ msgstr "Tävlingsuppgifter"
 msgid "Accès MeOS"
 msgstr "MeOS-åtkomst"
 
-#: results/admin.py:179 results/templates/results/race_manage.html:181
+#: results/admin.py:182 results/templates/results/race_manage.html:181
 msgid "Compétition"
 msgstr "Tävling"
 
-#: results/admin.py:186 results/forms.py:81 results/models.py:67
+#: results/admin.py:189 results/forms.py:81 results/models.py:67
 #: results/templates/results/competition_list.html:53
 msgid "Date"
 msgstr "Datum"
 
-#: results/admin.py:203
+#: results/admin.py:206
 #, python-format
 msgid ""
 "%(n)s lien(s) de gestion révoqué(s) — les clés API MeOS restent actives."
 msgstr "%(n)s hanteringslänk(ar) återkallade — MeOS-nycklarna förblir aktiva."
 
-#: results/admin.py:211
+#: results/admin.py:214
 msgid "Révoquer les liens de gestion privés"
 msgstr "Återkalla privata hanteringslänkar"
 
-#: results/admin.py:228
+#: results/admin.py:231
 #, python-format
 msgid "Compétition supprimée pour cid=%(cid)s (%(name)s)."
 msgstr "Tävlingen med cid=%(cid)s (%(name)s) har tagits bort."
 
-#: results/admin.py:247
+#: results/admin.py:250
 msgid "Logo de l'organisateur supprimé."
 msgstr "Organisatörens logotyp har tagits bort."
 
-#: results/admin.py:253
+#: results/admin.py:256
 msgid "Aucun logo à supprimer."
 msgstr "Ingen logotyp att ta bort."
 
@@ -537,7 +537,7 @@ msgstr "Arrangör / klubb"
 msgid "Course au score"
 msgstr "Poängorientering"
 
-#: results/forms.py:101 results/models.py:310
+#: results/forms.py:101 results/models.py:320
 msgid "Classer les coureurs par points puis par temps en cas d'égalité"
 msgstr "Rangordna löpare efter poäng och därefter tid vid lika poäng"
 
@@ -1231,7 +1231,7 @@ msgstr "Tävlingar"
 msgid "nationalité"
 msgstr "Nationalitet"
 
-#: results/models.py:268 results/models.py:333
+#: results/models.py:268 results/models.py:343
 msgid "gelée"
 msgstr "fryst"
 
@@ -1280,23 +1280,31 @@ msgstr "O'checklist-token"
 msgid "Secret de la page et de l'URL d'envoi O'checklist de cette course"
 msgstr "Hemlighet för denna tävlings O'checklist-sida och uppladdnings-URL"
 
-#: results/models.py:309
+#: results/models.py:312
+msgid "code O'checklist"
+msgstr "O'checklist-kod"
+
+#: results/models.py:314
+msgid "Code court de l'URL d'envoi, à saisir dans l'application Android"
+msgstr "Kort kod för uppladdnings-URL:en, att ange i Android-appen"
+
+#: results/models.py:319
 msgid "course au score"
 msgstr "poängorientering"
 
-#: results/models.py:322
+#: results/models.py:332
 msgid "configuration compétition"
 msgstr "tävlingskonfiguration"
 
-#: results/models.py:323 results/tests/test_i18n.py:419
+#: results/models.py:333 results/tests/test_i18n.py:419
 msgid "configurations compétitions"
 msgstr "tävlingskonfigurationer"
 
-#: results/models.py:335
+#: results/models.py:345
 msgid "supprimée"
 msgstr "raderad"
 
-#: results/models.py:337
+#: results/models.py:347
 msgid "masquée"
 msgstr "dold"
 
@@ -1340,8 +1348,8 @@ msgstr ""
 "Tävlingen «%(name)s» raderad: resultat, API-nyckel och hanteringslänk "
 "borttagna."
 
-#: results/services.py:516 results/services.py:524 results/services.py:645
-#: results/services.py:662 results/templates/results/_split_detail_row.html:2
+#: results/services.py:529 results/services.py:537 results/services.py:658
+#: results/services.py:675 results/templates/results/_split_detail_row.html:2
 #: results/templates/results/_split_detail_row.html:35
 #: results/templates/results/competitor_detail.html:74
 #: results/templates/results/competitor_detail.html:136
@@ -1354,17 +1362,17 @@ msgstr ""
 msgid "Arrivée"
 msgstr "Mål"
 
-#: results/services.py:701
+#: results/services.py:714
 #, python-format
 msgid "au poste %(ctrls)s"
 msgstr "vid kontroll %(ctrls)s"
 
-#: results/services.py:703
+#: results/services.py:716
 #, python-format
 msgid "aux postes %(ctrls)s"
 msgstr "vid kontrollerna %(ctrls)s"
 
-#: results/services.py:705
+#: results/services.py:718
 #, python-format
 msgid ""
 "%(n)s coureur a des temps négatifs %(postes)s : probable boîtier mal "
@@ -1379,11 +1387,11 @@ msgstr[1] ""
 "%(n)s tävlande har negativa tider %(postes)s: förmodligen en enhet med "
 "felaktig synkronisering."
 
-#: results/services.py:711
+#: results/services.py:724
 msgid "Temps négatif : boîtier probablement mal synchronisé"
 msgstr "Negativ tid: enheten är förmodligen felaktigt synkroniserad"
 
-#: results/services.py:715
+#: results/services.py:728
 msgid ""
 "1 coureur a un temps négatif : probable carte SI non effacée (problème "
 "d'effacement de doigts)."
@@ -1391,11 +1399,11 @@ msgstr ""
 "1 tävlande har negativ tid: förmodligen en SI-bricka som inte har rensats "
 "(problem med rensningen)."
 
-#: results/services.py:718
+#: results/services.py:731
 msgid "Temps négatif : carte SI probablement non effacée"
 msgstr "Negativ tid: SI-brickan är förmodligen inte rensad"
 
-#: results/services.py:722
+#: results/services.py:735
 #, python-format
 msgid ""
 "%(n)s coureur a des temps négatifs sur des postes différents : probables "
@@ -1410,7 +1418,7 @@ msgstr[1] ""
 "%(n)s tävlande har negativa tider på olika kontrollpunkter: förmodligen SI-"
 "brickor som inte har rensats (problem med rensningen)."
 
-#: results/services.py:728
+#: results/services.py:741
 msgid ""
 "Temps négatifs sur des postes différents : cartes SI probablement non "
 "effacées"
@@ -1602,8 +1610,8 @@ msgstr "IOF Data Standard v3-fil"
 #: results/templates/results/meos_checker.html:49
 #: results/templates/results/race_create.html:140
 #: results/templates/results/race_create.html:144
-#: results/templates/results/race_manage.html:437
-#: results/templates/results/race_manage.html:441
+#: results/templates/results/race_manage.html:440
+#: results/templates/results/race_manage.html:444
 #: results/templates/results/verifie_moi.html:57
 #: results/templates/results/verifie_moi.html:61
 msgid "Aucun fichier choisi"
@@ -1612,7 +1620,7 @@ msgstr "Ingen fil vald"
 #: results/templates/results/_iof_import_panel.html:66
 #: results/templates/results/meos_checker.html:47
 #: results/templates/results/race_create.html:142
-#: results/templates/results/race_manage.html:439
+#: results/templates/results/race_manage.html:442
 #: results/templates/results/verifie_moi.html:59
 msgid "Choisir un fichier"
 msgstr "Välj fil"
@@ -3269,17 +3277,17 @@ msgstr ""
 "        privat hanteringslänk skapas automatiskt."
 
 #: results/templates/results/race_create.html:55
-#: results/templates/results/race_manage.html:339
+#: results/templates/results/race_manage.html:342
 msgid "Nom de la course *"
 msgstr "Tävlingens namn *"
 
 #: results/templates/results/race_create.html:67
-#: results/templates/results/race_manage.html:350
+#: results/templates/results/race_manage.html:353
 msgid "Date *"
 msgstr "Datum *"
 
 #: results/templates/results/race_create.html:79
-#: results/templates/results/race_manage.html:361
+#: results/templates/results/race_manage.html:364
 msgid "Organisateur / club *"
 msgstr "Arrangör / klubb *"
 
@@ -3505,11 +3513,15 @@ msgstr ""
 msgid "Page de suivi"
 msgstr "Övervakningssida"
 
-#: results/templates/results/race_manage.html:264
+#: results/templates/results/race_manage.html:262
+msgid "URL courte, à saisir dans l'application O'checklist."
+msgstr "Kort URL att ange i O'checklist-appen."
+
+#: results/templates/results/race_manage.html:267
 msgid "URL du serveur MIP"
 msgstr "URL till MIP-servern"
 
-#: results/templates/results/race_manage.html:275
+#: results/templates/results/race_manage.html:278
 msgid ""
 "À saisir comme adresse du serveur MIP dans MeOS. Aucun mot de passe n'est "
 "nécessaire : l'URL est secrète."
@@ -3517,27 +3529,27 @@ msgstr ""
 "Ange som adress till MIP-servern i MeOS. Inget lösenord krävs: URL:en är "
 "hemlig."
 
-#: results/templates/results/race_manage.html:280
+#: results/templates/results/race_manage.html:283
 msgid "Relais des DNS"
 msgstr "DNS-vidarebefordran"
 
-#: results/templates/results/race_manage.html:284
+#: results/templates/results/race_manage.html:287
 msgid "Activé"
 msgstr "Aktiverad"
 
-#: results/templates/results/race_manage.html:286
+#: results/templates/results/race_manage.html:289
 msgid "Désactivé"
 msgstr "Inaktiverad"
 
-#: results/templates/results/race_manage.html:295
+#: results/templates/results/race_manage.html:298
 msgid "Désactiver le relais DNS"
 msgstr "Stäng av DNS-vidarebefordran"
 
-#: results/templates/results/race_manage.html:300
+#: results/templates/results/race_manage.html:303
 msgid "Activer le relais DNS"
 msgstr "Aktivera DNS-vidarebefordran"
 
-#: results/templates/results/race_manage.html:306
+#: results/templates/results/race_manage.html:309
 msgid ""
 "Quand il est activé, un DNS est transmis à MeOS et effacé dès que le coureur "
 "prend le départ."
@@ -3545,7 +3557,7 @@ msgstr ""
 "När den är aktiverad skickas en DNS till MeOS och rensas så snart löparen "
 "startar."
 
-#: results/templates/results/race_manage.html:314
+#: results/templates/results/race_manage.html:317
 msgid ""
 "Régénérer l'URL O'checklist ? L'ancienne page et l'ancienne URL d'envoi ne "
 "fonctionneront plus."
@@ -3553,28 +3565,28 @@ msgstr ""
 "Generera om O'checklist-URL:en? Den gamla sidan och den gamla uppladdnings-"
 "URL:en slutar fungera."
 
-#: results/templates/results/race_manage.html:321
+#: results/templates/results/race_manage.html:324
 msgid "Régénérer l'URL O'checklist"
 msgstr "Generera om O'checklist-URL:en"
 
-#: results/templates/results/race_manage.html:329
+#: results/templates/results/race_manage.html:332
 msgid "Modifier l'événement"
 msgstr "Redigera tävlingen"
 
-#: results/templates/results/race_manage.html:454
+#: results/templates/results/race_manage.html:457
 msgid "Enregistrer les modifications"
 msgstr "Spara ändringarna"
 
-#: results/templates/results/race_manage.html:458
+#: results/templates/results/race_manage.html:461
 msgid "Créer une autre course"
 msgstr "Skapa en annan tävling"
 
-#: results/templates/results/race_manage.html:469
+#: results/templates/results/race_manage.html:472
 #: results/tests/test_i18n.py:448
 msgid "Zone de danger"
 msgstr "Farlig zon"
 
-#: results/templates/results/race_manage.html:473
+#: results/templates/results/race_manage.html:476
 msgid ""
 "La suppression est définitive : résultats, clé API et lien de gestion seront "
 "effacés. Cette action est irréversible."
@@ -3582,7 +3594,7 @@ msgstr ""
 "Borttagningen är permanent: resultat, API-nyckel och hanteringslänk raderas. "
 "Åtgärden kan inte ångras."
 
-#: results/templates/results/race_manage.html:476
+#: results/templates/results/race_manage.html:479
 msgid ""
 "Supprimer définitivement cette course ? Toutes les données seront effacées "
 "(résultats, clé API, lien de gestion) et ce lien ne fonctionnera plus. "
@@ -3592,7 +3604,7 @@ msgstr ""
 "nyckel, hanteringslänk) och den här länken kommer inte längre att fungera. "
 "Åtgärden kan inte ångras."
 
-#: results/templates/results/race_manage.html:480
+#: results/templates/results/race_manage.html:483
 msgid "Supprimer la course"
 msgstr "Radera tävlingen"
 

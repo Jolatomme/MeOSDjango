@@ -29,7 +29,7 @@ from django.utils.translation import gettext
 from django.utils.translation import ngettext
 
 from .mop_receiver import clear_competition
-from .utils import generate_race_secret
+from .utils import generate_ochecklist_code, generate_race_secret
 
 logger = logging.getLogger(__name__)
 
@@ -153,6 +153,7 @@ def create_race(*, name, date, organizer, homepage='', livelox='', logo='',
                     api_key=generate_race_secret(),
                     manage_token=generate_race_secret(),
                     ochecklist_token=generate_race_secret(),
+                    ochecklist_code=generate_ochecklist_code(),
                     visible=True,
                     frozen=False,
                     deleted=False,
@@ -193,31 +194,43 @@ def regenerate_manage_token(config):
     return config.manage_token
 
 
-def ensure_ochecklist_token(config):
-    """Garantit qu'une course possède un jeton O'checklist.
+def ensure_ochecklist_credentials(config):
+    """Garantit qu'une course possède un jeton de page et un code d'envoi.
 
-    Les courses créées avant l'ajout du champ (ou via l'admin) peuvent avoir
-    un jeton vide : on le génère à la première ouverture de la page de
-    gestion, sans migration supplémentaire.
+    Les courses créées avant l'ajout des champs (ou via l'admin) peuvent
+    avoir un jeton ou un code vide : on les génère à la première ouverture
+    de la page de gestion (champs nullables, aucun script de données).
     """
+    fields = []
     if not getattr(config, 'ochecklist_token', None):
         config.ochecklist_token = generate_race_secret()
-        config.save(update_fields=['ochecklist_token'])
+        fields.append('ochecklist_token')
+    if not getattr(config, 'ochecklist_code', None):
+        config.ochecklist_code = generate_ochecklist_code()
+        fields.append('ochecklist_code')
+    if fields:
+        config.save(update_fields=fields)
         logger.info(
-            "ensure_ochecklist_token: jeton généré pour cid=%s", config.cid
+            "ensure_ochecklist_credentials: %s généré(s) pour cid=%s",
+            ', '.join(fields), config.cid,
         )
     return config
 
 
-def regenerate_ochecklist_token(config):
-    """Remplace le jeton O'checklist (page et URL d'envoi invalides)."""
+def regenerate_ochecklist_credentials(config):
+    """Remplace le jeton de page et le code d'envoi O'checklist.
+
+    L'ancienne page de suivi et l'ancienne URL ``/o/<code>`` deviennent
+    immédiatement invalides.
+    """
     config.ochecklist_token = generate_race_secret()
-    config.save(update_fields=['ochecklist_token'])
+    config.ochecklist_code = generate_ochecklist_code()
+    config.save(update_fields=['ochecklist_token', 'ochecklist_code'])
     logger.info(
-        "regenerate_ochecklist_token: nouveau jeton O'checklist pour cid=%s",
-        config.cid,
+        "regenerate_ochecklist_credentials: nouveaux accès O'checklist "
+        "pour cid=%s", config.cid,
     )
-    return config.ochecklist_token
+    return config
 
 
 def delete_race(config):

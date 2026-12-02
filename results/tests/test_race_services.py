@@ -92,6 +92,11 @@ class TestCreateRace:
         assert kwargs['cid'] == 11
         assert len(kwargs['api_key']) == 43       # token_urlsafe(32)
         assert len(kwargs['manage_token']) == 43
+        assert len(kwargs['ochecklist_token']) == 43
+        assert re.fullmatch(
+            r'[abcdefghijkmnpqrstuvwxyz23456789]{8}',
+            kwargs['ochecklist_code'],
+        )
         assert kwargs['visible'] is True
         assert kwargs['frozen'] is False
         assert kwargs['deleted'] is False
@@ -274,6 +279,51 @@ class TestKeyServices:
         assert len(new_token) == 43
         assert config.manage_token == new_token
         config.save.assert_called_once_with(update_fields=['manage_token'])
+
+    def test_ensure_credentials_genere_les_deux_champs(self):
+        from results.services import ensure_ochecklist_credentials
+        config = SimpleNamespace(
+            cid=9, ochecklist_token=None, ochecklist_code=None,
+            save=MagicMock(),
+        )
+
+        result = ensure_ochecklist_credentials(config)
+
+        assert result is config
+        assert len(config.ochecklist_token) == 43
+        assert len(config.ochecklist_code) == 8
+        config.save.assert_called_once_with(
+            update_fields=['ochecklist_token', 'ochecklist_code'],
+        )
+
+    def test_ensure_credentials_ne_touche_pas_aux_valeurs_existantes(self):
+        from results.services import ensure_ochecklist_credentials
+        config = SimpleNamespace(
+            cid=9, ochecklist_token='jeton', ochecklist_code='k7m2p9xd',
+            save=MagicMock(),
+        )
+
+        ensure_ochecklist_credentials(config)
+
+        config.save.assert_not_called()
+
+    def test_regenerate_remplace_jeton_et_code(self):
+        from results.services import regenerate_ochecklist_credentials
+        config = SimpleNamespace(
+            cid=9, ochecklist_token='ancien-jeton',
+            ochecklist_code='anciencode', save=MagicMock(),
+        )
+
+        result = regenerate_ochecklist_credentials(config)
+
+        assert result is config
+        assert config.ochecklist_token != 'ancien-jeton'
+        assert len(config.ochecklist_token) == 43
+        assert config.ochecklist_code != 'anciencode'
+        assert len(config.ochecklist_code) == 8
+        config.save.assert_called_once_with(
+            update_fields=['ochecklist_token', 'ochecklist_code'],
+        )
 
     @patch('results.services.CompetitionConfig')
     def test_find_race_by_key(self, MockConfig):

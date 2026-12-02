@@ -36,6 +36,7 @@ from ochecklist.views import (
 )
 
 TOKEN = 'test-token'
+CODE = 'k7m2p9xd'
 
 
 # ─── Fixtures ─────────────────────────────────────────────────────────────────
@@ -54,22 +55,26 @@ def _disable_messages():
 
 @pytest.fixture(autouse=True)
 def _race_context():
-    """Résout le jeton sans base et neutralise les appels annexes.
+    """Résout le jeton/code sans base et neutralise les appels annexes.
 
-    Le jeton est résolu par ``_config_for_token`` (patché ici) ; la
-    compétition et le relais MIP ne doivent jamais toucher la base dans ces
-    tests unitaires.
+    Le jeton de page est résolu par ``_config_for_token`` et le code d'envoi
+    par ``_config_for_code`` (patchés ici) ; la compétition et le relais MIP
+    ne doivent jamais toucher la base dans ces tests unitaires.
     """
     config = MagicMock(cid=42, ochecklist_token=TOKEN,
+                       ochecklist_code=CODE,
                        manage_token='manage-token')
     with patch.object(ochecklist_views, '_config_for_token',
                       return_value=config) as mock_config, \
+         patch.object(ochecklist_views, '_config_for_code',
+                      return_value=config) as mock_code, \
          patch.object(ochecklist_views, '_competition_for_config',
                       return_value=None), \
          patch.object(ochecklist_views, '_relay_to_mip') as mock_relay:
         yield {
             'config': config,
             'config_for_token': mock_config,
+            'config_for_code': mock_code,
             'relay': mock_relay,
         }
 
@@ -138,6 +143,20 @@ def digest_header(body, algo='sha-256', encoding='base64'):
     return f'{algo}={raw.hex()}'
 
 
+# ─── Tests résolution du code d'envoi ─────────────────────────────────────────
+
+class TestConfigForCode:
+    """Le code saisi à la main est normalisé avant la recherche."""
+
+    def test_code_normalise_en_minuscules(self):
+        assert ochecklist_views.normalize_ochecklist_code(
+            ' K7M2P9XD ',
+        ) == 'k7m2p9xd'
+
+    def test_code_vide(self):
+        assert ochecklist_views.normalize_ochecklist_code(None) == ''
+
+
 # ─── Tests ochecklist_update : auth header ────────────────────────────────────
 
 class TestOchecklistUpdateAuthHeader:
@@ -145,7 +164,7 @@ class TestOchecklistUpdateAuthHeader:
 
     def _post(self, factory, body=b'payload', **headers):
         return factory.post(
-            '/ochecklist/update/',
+            f'/o/{CODE}',
             data=body,
             content_type='application/yaml',
             **headers,
@@ -199,7 +218,7 @@ class TestOchecklistUpdateAuthHeader:
                 MockReport.objects.filter.return_value.order_by.return_value.first.return_value = None
 
                 request = factory.post(
-                    '/ochecklist/update/',
+                    f'/o/{CODE}',
                     data=body,
                     content_type='application/yaml',
                 )
@@ -222,7 +241,7 @@ class TestOchecklistUpdateAuthHeader:
                 MockReport.objects.filter.return_value.order_by.return_value.first.return_value = None
 
                 request = factory.post(
-                    '/ochecklist/update/',
+                    f'/o/{CODE}',
                     data=body,
                     content_type='application/yaml',
                     HTTP_X_CUSTOM_AUTH='val',
@@ -238,7 +257,7 @@ class TestOchecklistUpdateContentDigest:
 
     def test_digest_invalide_retourne_400(self, factory):
         request = factory.post(
-            '/ochecklist/update/',
+            f'/o/{CODE}',
             data=b'whatever',
             content_type='application/yaml',
             HTTP_CONTENT_DIGEST='sha-256=YWJjZA==',
@@ -258,7 +277,7 @@ class TestOchecklistUpdateContentDigest:
             MockReport.objects.filter.return_value.order_by.return_value.first.return_value = None
 
             request = factory.post(
-                '/ochecklist/update/',
+                f'/o/{CODE}',
                 data=body,
                 content_type='application/yaml',
                 HTTP_CONTENT_DIGEST=digest_header(body, 'sha-256'),
@@ -277,7 +296,7 @@ class TestOchecklistUpdateContentDigest:
             MockReport.objects.filter.return_value.order_by.return_value.first.return_value = None
 
             request = factory.post(
-                '/ochecklist/update/',
+                f'/o/{CODE}',
                 data=body,
                 content_type='application/yaml',
                 HTTP_CONTENT_DIGEST=digest_header(body, 'sha-512'),
@@ -296,7 +315,7 @@ class TestOchecklistUpdateContentDigest:
             MockReport.objects.filter.return_value.order_by.return_value.first.return_value = None
 
             request = factory.post(
-                '/ochecklist/update/',
+                f'/o/{CODE}',
                 data=body,
                 content_type='application/yaml',
                 HTTP_CONTENT_DIGEST=digest_header(body, 'md5'),
@@ -326,7 +345,7 @@ class TestOchecklistUpdateGzip:
             MockRunner.objects.create.return_value = MagicMock()
 
             request = factory.post(
-                '/ochecklist/update/',
+                f'/o/{CODE}',
                 data=compressed,
                 content_type='application/yaml',
                 HTTP_CONTENT_ENCODING='gzip',
@@ -351,7 +370,7 @@ class TestOchecklistUpdateGzip:
             mock_tx.atomic.return_value.__exit__  = MagicMock(return_value=False)
 
             request = factory.post(
-                '/ochecklist/update/',
+                f'/o/{CODE}',
                 data=compressed,
                 content_type='application/yaml',
                 HTTP_CONTENT_ENCODING='gzip',
@@ -365,7 +384,7 @@ class TestOchecklistUpdateGzip:
         compressed = gzip.compress(b'a' * 5000)
         with patch.object(ochecklist_views, 'MAX_DECOMPRESSED_SIZE', 100):
             request = factory.post(
-                '/ochecklist/update/',
+                f'/o/{CODE}',
                 data=compressed,
                 content_type='application/yaml',
                 HTTP_CONTENT_ENCODING='gzip',
@@ -382,7 +401,7 @@ class TestOchecklistUpdateYAMLParsing:
 
     def _post(self, factory, body):
         return factory.post(
-            '/ochecklist/update/',
+            f'/o/{CODE}',
             data=body,
             content_type='application/yaml',
         )
@@ -433,7 +452,7 @@ class TestOchecklistUpdateValidation:
     def _post(self, factory, payload):
         body = yaml.dump(payload, default_flow_style=False).encode('utf-8')
         return ochecklist_update(factory.post(
-            '/ochecklist/update/',
+            f'/o/{CODE}',
             data=body,
             content_type='application/yaml',
         ), TOKEN)
@@ -514,7 +533,7 @@ class TestOchecklistUpdateValidation:
 
     def test_utf8_invalide_retourne_400(self, factory):
         response = ochecklist_update(factory.post(
-            '/ochecklist/update/',
+            f'/o/{CODE}',
             data=b'\xff\xfe\x00invalid',
             content_type='application/yaml',
         ), TOKEN)
@@ -638,7 +657,7 @@ EndOfData:
             MockReport.objects.create.return_value = new_report
 
             request = factory.post(
-                '/ochecklist/update/',
+                f'/o/{CODE}',
                 data=self.OFFICIAL_YAML.encode('utf-8'),
                 content_type='application/yaml',
             )
@@ -700,7 +719,7 @@ class TestOchecklistUpdateReportLifecycle:
         try:
             body = make_yaml(event='New Event', runners=[make_runner(name='Bob')])
             request = factory.post(
-                '/ochecklist/update/',
+                f'/o/{CODE}',
                 data=body,
                 content_type='application/yaml',
             )
@@ -721,7 +740,7 @@ class TestOchecklistUpdateReportLifecycle:
         try:
             body = make_yaml(runners=[make_runner()])
             request = factory.post(
-                '/ochecklist/update/',
+                f'/o/{CODE}',
                 data=body,
                 content_type='application/yaml',
             )
@@ -743,7 +762,7 @@ class TestOchecklistUpdateReportLifecycle:
         try:
             body = make_yaml(event=None, runners=[make_runner()])
             request = factory.post(
-                '/ochecklist/update/',
+                f'/o/{CODE}',
                 data=body,
                 content_type='application/yaml',
             )
@@ -761,7 +780,7 @@ class TestOchecklistUpdateReportLifecycle:
             payload = yaml.safe_load(body)
             del payload['Event']
             request = factory.post(
-                '/ochecklist/update/',
+                f'/o/{CODE}',
                 data=yaml.dump(payload).encode('utf-8'),
                 content_type='application/yaml',
             )
@@ -783,7 +802,7 @@ class TestOchecklistUpdateReportLifecycle:
         try:
             body = make_yaml(event='Same Event', runners=[make_runner(name='New')])
             request = factory.post(
-                '/ochecklist/update/',
+                f'/o/{CODE}',
                 data=body,
                 content_type='application/yaml',
             )
@@ -819,7 +838,7 @@ class TestOchecklistUpdateReportLifecycle:
             }
             body = make_yaml(event='Same Event', runners=[runner])
             request = factory.post(
-                '/ochecklist/update/',
+                f'/o/{CODE}',
                 data=body,
                 content_type='application/yaml',
             )
@@ -853,7 +872,7 @@ class TestOchecklistUpdateReportLifecycle:
             }
             body = make_yaml(event='Same Event', runners=[runner])
             request = factory.post(
-                '/ochecklist/update/',
+                f'/o/{CODE}',
                 data=body,
                 content_type='application/yaml',
             )
@@ -886,7 +905,7 @@ class TestOchecklistUpdateReportLifecycle:
             }
             body = make_yaml(event='Same Event', runners=[runner])
             request = factory.post(
-                '/ochecklist/update/',
+                f'/o/{CODE}',
                 data=body,
                 content_type='application/yaml',
             )
@@ -910,7 +929,7 @@ class TestOchecklistUpdateReportLifecycle:
         try:
             body = make_yaml(event='Same Event', runners=[make_runner(name='Alice')])
             request = factory.post(
-                '/ochecklist/update/',
+                f'/o/{CODE}',
                 data=body,
                 content_type='application/yaml',
             )
@@ -932,7 +951,7 @@ class TestOchecklistUpdateReportLifecycle:
             ]
             body = make_yaml(runners=runners)
             request = factory.post(
-                '/ochecklist/update/',
+                f'/o/{CODE}',
                 data=body,
                 content_type='application/yaml',
             )
@@ -957,7 +976,7 @@ class TestOchecklistUpdateReportLifecycle:
             }
             body = make_yaml(runners=[runner_data])
             request = factory.post(
-                '/ochecklist/update/',
+                f'/o/{CODE}',
                 data=body,
                 content_type='application/yaml',
             )
@@ -988,7 +1007,7 @@ class TestOchecklistUpdateReportLifecycle:
             }
             body = yaml.dump(payload, default_flow_style=False).encode('utf-8')
             request = factory.post(
-                '/ochecklist/update/',
+                f'/o/{CODE}',
                 data=body,
                 content_type='application/yaml',
             )
@@ -1014,7 +1033,7 @@ class TestOchecklistUpdateReportLifecycle:
                                          tzinfo=datetime.timezone(datetime.timedelta(hours=2)))
             body = yaml.dump(payload, default_flow_style=False).encode('utf-8')
             request = factory.post(
-                '/ochecklist/update/',
+                f'/o/{CODE}',
                 data=body,
                 content_type='application/yaml',
             )
@@ -1040,7 +1059,7 @@ class TestOchecklistUpdateReportLifecycle:
             }
             body = yaml.dump(payload, default_flow_style=False).encode('utf-8')
             request = factory.post(
-                '/ochecklist/update/',
+                f'/o/{CODE}',
                 data=body,
                 content_type='application/yaml',
             )
@@ -1064,7 +1083,7 @@ class TestOchecklistUpdateReportLifecycle:
             }
             body = yaml.dump(payload, default_flow_style=False).encode('utf-8')
             request = factory.post(
-                '/ochecklist/update/',
+                f'/o/{CODE}',
                 data=body,
                 content_type='application/yaml',
             )
@@ -1097,7 +1116,7 @@ class TestOchecklistUpdateToDatetime:
             mock_tx.atomic.return_value.__exit__ = MagicMock(return_value=False)
             MockReport.objects.filter.return_value.order_by.return_value.first.return_value = None
             request = factory.post(
-                '/ochecklist/update/',
+                f'/o/{CODE}',
                 data=body,
                 content_type='application/yaml',
             )
@@ -1193,7 +1212,7 @@ class TestOchecklistUpdateChangeLog:
 
     def _post(self, factory, body):
         return factory.post(
-            '/ochecklist/update/',
+            f'/o/{CODE}',
             data=body,
             content_type='application/yaml',
         )
@@ -1379,7 +1398,7 @@ class TestOchecklistUpdateMethodNotAllowed:
     """@require_POST rejette les GET."""
 
     def test_get_retourne_405(self, factory):
-        request = factory.get('/ochecklist/update/')
+        request = factory.get(f'/o/{CODE}')
         response = ochecklist_update(request, TOKEN)
         assert response.status_code == 405
 
@@ -1508,6 +1527,19 @@ class TestRaceHomeView:
             assert args[1] == 'ochecklist/race_home.html'
             assert args[2]['reports'] == [r1, r2]
             assert args[2]['token'] == TOKEN
+            assert args[2]['update_url'].endswith(f'/o/{CODE}')
+
+    def test_genere_le_code_manquant(self, factory, _race_context):
+        """Une course ancienne sans code en reçoit un à l'ouverture."""
+        _race_context['config'].ochecklist_code = None
+        request = factory.get(f'/ochecklist/{TOKEN}/')
+        with patch('ochecklist.views.OchecklistReport') as MockReport, \
+             patch('ochecklist.views.render', return_value=HttpResponse('ok')):
+            MockReport.objects.filter.return_value.order_by.return_value = []
+            race_home(request, TOKEN)
+        config = _race_context['config']
+        assert config.ochecklist_code
+        config.save.assert_called_once_with(update_fields=['ochecklist_code'])
 
     def test_filtre_par_cid(self, factory):
         request = factory.get(f'/ochecklist/{TOKEN}/')
