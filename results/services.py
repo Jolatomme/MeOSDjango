@@ -29,6 +29,7 @@ from django.utils.translation import gettext
 from django.utils.translation import ngettext
 
 from .mop_receiver import clear_competition
+from .utils import generate_race_secret
 
 logger = logging.getLogger(__name__)
 
@@ -78,10 +79,6 @@ def slugify_no_prefix(value, separator='-'):
 
 
 # ─── Courses — création / clés API ─────────────────────────────────────────────
-
-def generate_race_secret():
-    """Génère un secret aléatoire indevinable (clé API ou jeton de gestion)."""
-    return secrets.token_urlsafe(32)
 
 
 # ─── Logos d'organisateur (fichiers dans settings.ORG_LOGO_DIR) ───────────────
@@ -155,6 +152,7 @@ def create_race(*, name, date, organizer, homepage='', livelox='', logo='',
                     cid=cid,
                     api_key=generate_race_secret(),
                     manage_token=generate_race_secret(),
+                    ochecklist_token=generate_race_secret(),
                     visible=True,
                     frozen=False,
                     deleted=False,
@@ -195,6 +193,33 @@ def regenerate_manage_token(config):
     return config.manage_token
 
 
+def ensure_ochecklist_token(config):
+    """Garantit qu'une course possède un jeton O'checklist.
+
+    Les courses créées avant l'ajout du champ (ou via l'admin) peuvent avoir
+    un jeton vide : on le génère à la première ouverture de la page de
+    gestion, sans migration supplémentaire.
+    """
+    if not getattr(config, 'ochecklist_token', None):
+        config.ochecklist_token = generate_race_secret()
+        config.save(update_fields=['ochecklist_token'])
+        logger.info(
+            "ensure_ochecklist_token: jeton généré pour cid=%s", config.cid
+        )
+    return config
+
+
+def regenerate_ochecklist_token(config):
+    """Remplace le jeton O'checklist (page et URL d'envoi invalides)."""
+    config.ochecklist_token = generate_race_secret()
+    config.save(update_fields=['ochecklist_token'])
+    logger.info(
+        "regenerate_ochecklist_token: nouveau jeton O'checklist pour cid=%s",
+        config.cid,
+    )
+    return config.ochecklist_token
+
+
 def delete_race(config):
     """Suppression totale et irréversible d'une course.
 
@@ -214,6 +239,14 @@ def delete_race(config):
     logo = (getattr(competition, 'logo', '') or '') if competition else ''
     clear_competition(cid)
     CompetitionConfig.objects.filter(cid=cid).delete()
+
+    # Nettoyage des données des applications satellites. Les imports sont
+    # locaux pour garder le sens de dépendance results ← ochecklist/meosmip.
+    from ochecklist.models import OchecklistReport
+    from meosmip import services as mip_services
+    OchecklistReport.objects.filter(cid=cid).delete()
+    mip_services.delete_race_data(cid)
+
     delete_org_logo(logo)
     logger.info("delete_race: course cid=%s supprimée (logo=%s)", cid, logo or '-')
     return cid

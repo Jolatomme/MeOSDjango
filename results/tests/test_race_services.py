@@ -305,12 +305,15 @@ class TestKeyServices:
 class TestDeleteRace:
     """Suppression totale : tables mop* + CompetitionConfig + fichier logo."""
 
+    @patch('meosmip.services.delete_race_data')
+    @patch('ochecklist.models.OchecklistReport')
     @patch('results.services.delete_org_logo')
     @patch('results.services.CompetitionConfig')
     @patch('results.services.clear_competition')
     @patch('results.services.Mopcompetition')
     def test_purge_donnees_config_et_logo(
         self, MockComp, mock_clear, MockConfig, mock_logo,
+        MockOchecklist, mock_mip_delete,
     ):
         from results.services import delete_race
         MockComp.objects.filter.return_value.first.return_value = SimpleNamespace(
@@ -324,14 +327,19 @@ class TestDeleteRace:
         mock_clear.assert_called_once_with(9)
         MockConfig.objects.filter.assert_called_once_with(cid=9)
         MockConfig.objects.filter.return_value.delete.assert_called_once_with()
+        MockOchecklist.objects.filter.assert_called_once_with(cid=9)
+        mock_mip_delete.assert_called_once_with(9)
         mock_logo.assert_called_once_with('logo-abc.png')
 
+    @patch('meosmip.services.delete_race_data')
+    @patch('ochecklist.models.OchecklistReport')
     @patch('results.services.delete_org_logo')
     @patch('results.services.CompetitionConfig')
     @patch('results.services.clear_competition')
     @patch('results.services.Mopcompetition')
     def test_logo_lu_avant_effacement_des_tables(
         self, MockComp, mock_clear, MockConfig, mock_logo,
+        MockOchecklist, mock_mip_delete,
     ):
         """Le nom du fichier logo vit dans mopCompetition : lu avant l'effacement."""
         vu = {}
@@ -353,12 +361,15 @@ class TestDeleteRace:
 
         mock_logo.assert_called_once_with('logo-def.png')
 
+    @patch('meosmip.services.delete_race_data')
+    @patch('ochecklist.models.OchecklistReport')
     @patch('results.services.delete_org_logo')
     @patch('results.services.CompetitionConfig')
     @patch('results.services.clear_competition')
     @patch('results.services.Mopcompetition')
     def test_sans_competition_ni_logo(
         self, MockComp, mock_clear, MockConfig, mock_logo,
+        MockOchecklist, mock_mip_delete,
     ):
         """Course jamais importée (aucune mopCompetition) : pas de plantage."""
         from results.services import delete_race

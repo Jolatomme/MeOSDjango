@@ -143,7 +143,7 @@ class CompetitionConfigAdmin(admin.ModelAdmin):
             'classes': ('co-race-info',),
         }),
         (gettext_lazy("Accès MeOS"), {
-            'fields': ('api_key', 'manage_token', 'created_at'),
+            'fields': ('api_key', 'manage_token', 'ochecklist_token', 'created_at'),
         }),
     )
 

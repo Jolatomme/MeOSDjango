@@ -32,7 +32,8 @@ Interface web de résultats en temps réel pour les compétitions de **course d'
 | **Tutoriels** | Articles Markdown intégrés |
 | **Réception MOP** | Endpoint `POST /mop/update/` — MeOS pousse les données en temps réel |
 | **Import IOF** | Fichier `ResultList` IOF Data Standard v3 (individuel ou relais), page privée ou commande `import_iof` |
-| **O'checklist** | Rapports de départ YAML |
+| **O'checklist** | Rapports de départ YAML, page et URL d'envoi propres à chaque course |
+| **Relais MIP** | Puces modifiées (et DNS en option) relayées à MeOS via un serveur MIP |
 | **4 langues** | Sélecteur de drapeaux dans la barre (fr · en · de · sv) — langue du navigateur à la 1ʳᵉ visite, choix conservé en cookie, URLs identiques dans toutes les langues |
 
 ## Stack

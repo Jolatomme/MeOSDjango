@@ -25,4 +25,5 @@ urlpatterns = [
     path('i18n/', include('django.conf.urls.i18n')),
     path('', include('results.urls')),
     path('ochecklist/', include('ochecklist.urls')),
+    path('mip/', include('meosmip.urls')),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

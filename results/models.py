@@ -294,6 +294,16 @@ class CompetitionConfig(models.Model):
         verbose_name=gettext_lazy("jeton de gestion"),
         help_text=gettext_lazy("Secret du lien privé de gestion de la course"),
     )
+    ochecklist_token = models.CharField(
+        max_length=64,
+        unique=True,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("jeton O'checklist"),
+        help_text=gettext_lazy(
+            "Secret de la page et de l'URL d'envoi O'checklist de cette course"
+        ),
+    )
     score_race = models.BooleanField(
         default=False,
         verbose_name=gettext_lazy("course au score"),

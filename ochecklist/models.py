@@ -6,6 +6,13 @@ class OchecklistReport(models.Model):
     creator = models.CharField(max_length=100)
     created = models.DateTimeField()
     event = models.CharField(max_length=200, blank=True, null=True)
+    cid = models.IntegerField(
+        blank=True,
+        null=True,
+        db_index=True,
+        verbose_name="compétition",
+        help_text="CID MeOS de la course associée au jeton O'checklist",
+    )
     received_at = models.DateTimeField(auto_now_add=True)
     
     class Meta:

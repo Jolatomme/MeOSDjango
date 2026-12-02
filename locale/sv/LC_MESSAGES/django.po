@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-19 21:43+0100\n"
+"POT-Creation-Date: 2026-12-01 09:51+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,7 +17,76 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: ochecklist/templates/ochecklist/base.html:13 results/templates/404.html:10
+#: meosmip/apps.py:8
+msgid "Relais MIP MeOS"
+msgstr "MIP-relä MeOS"
+
+#: meosmip/models.py:15 meosmip/models.py:57 results/models.py:66
+#: results/models.py:77
+msgid "compétition"
+msgstr "Tävling"
+
+#: meosmip/models.py:19
+msgid "relayer les DNS"
+msgstr "vidarebefordra DNS"
+
+#: meosmip/models.py:21
+msgid "Relayer les statuts DNS de l'atelier de départ vers MeOS"
+msgstr "Vidarebefordra DNS-statusar från startkontrollen till MeOS"
+
+#: meosmip/models.py:26 meosmip/models.py:89 results/models.py:316
+msgid "créée le"
+msgstr "skapad"
+
+#: meosmip/models.py:30
+msgid "mise à jour le"
+msgstr "uppdaterad"
+
+#: meosmip/models.py:36
+msgid "configuration MIP"
+msgstr "MIP-konfiguration"
+
+#: meosmip/models.py:37
+msgid "configurations MIP"
+msgstr "MIP-konfigurationer"
+
+#: meosmip/models.py:53 meosmip/models.py:68
+msgid "puce"
+msgstr "Bricka"
+
+#: meosmip/models.py:54 meosmip/models.py:74
+msgid "statut"
+msgstr "Status"
+
+#: meosmip/models.py:58
+msgid "concurrent MeOS"
+msgstr "MeOS-tävlande"
+
+#: meosmip/models.py:62
+msgid "type"
+msgstr "Typ"
+
+#: meosmip/models.py:80
+msgid "nom MeOS"
+msgstr "MeOS-namn"
+
+#: meosmip/models.py:85
+msgid "rapport O'checklist"
+msgstr "O'checklist-rapport"
+
+#: meosmip/models.py:95
+msgid "livrée le"
+msgstr "levererad"
+
+#: meosmip/models.py:102
+msgid "mise à jour MIP"
+msgstr "MIP-uppdatering"
+
+#: meosmip/models.py:103
+msgid "mises à jour MIP"
+msgstr "MIP-uppdateringar"
+
+#: ochecklist/templates/ochecklist/base.html:27 results/templates/404.html:10
 #: results/templates/500.html:10
 #: results/templates/results/_breadcrumb_home_comp.html:13
 #: results/templates/results/competition_detail.html:10
@@ -38,13 +107,99 @@ msgstr ""
 msgid "Accueil"
 msgstr "Startsida"
 
-#: ochecklist/templates/ochecklist/base.html:19
+#: ochecklist/templates/ochecklist/base.html:28
+#: results/templates/results/race_import_iof.html:13
+#: results/templates/results/race_manage.html:26
+msgid "Gestion de course"
+msgstr "Tävlingshantering"
+
+#: ochecklist/templates/ochecklist/base.html:36
 msgid "Rapport O'checklist"
 msgstr "O'checklist-rapport"
 
-#: ochecklist/templates/ochecklist/base.html:21
+#: ochecklist/templates/ochecklist/base.html:39
 msgid "Rapport de l'atelier de départ"
 msgstr "Rapport från startkontrollen"
+
+#: ochecklist/templates/ochecklist/race_home.html:7
+#: results/templates/results/race_manage.html:251
+msgid "URL d'envoi O'checklist"
+msgstr "URL för O'checklist-uppladdning"
+
+#: ochecklist/templates/ochecklist/race_home.html:11
+msgid ""
+"Configurez cette URL dans l'application O'checklist. Elle est propre à cette "
+"course : les rapports reçus apparaîtront ci-dessous."
+msgstr ""
+"Ange denna URL i O'checklist-appen. Den gäller för denna tävling: mottagna "
+"rapporter visas nedan."
+
+#: ochecklist/templates/ochecklist/race_home.html:17
+#: results/templates/results/race_manage.html:241
+#: results/templates/results/race_manage.html:257
+#: results/templates/results/race_manage.html:270
+msgid "Copier l’URL"
+msgstr "Kopiera URL:en"
+
+#: ochecklist/templates/ochecklist/race_home.html:27
+msgid "Rapports reçus"
+msgstr "Mottagna rapporter"
+
+#: ochecklist/templates/ochecklist/race_home.html:28
+#, python-format
+msgid "%(n)s rapport"
+msgid_plural "%(n)s rapports"
+msgstr[0] "%(n)s rapport"
+msgstr[1] "%(n)s rapport"
+
+#: ochecklist/templates/ochecklist/race_home.html:36
+msgid "Tout sélectionner"
+msgstr "Markera alla"
+
+#: ochecklist/templates/ochecklist/race_home.html:39
+msgid "Supprimer la sélection"
+msgstr "Ta bort markeringen"
+
+#: ochecklist/templates/ochecklist/race_home.html:47
+#: ochecklist/templates/ochecklist/report_detail.html:17
+#: ochecklist/templates/ochecklist/runner_detail.html:100
+msgid "Événement"
+msgstr "Tävling"
+
+#: ochecklist/templates/ochecklist/race_home.html:48
+#: ochecklist/templates/ochecklist/report_detail.html:13
+#: ochecklist/templates/ochecklist/runner_detail.html:104
+msgid "Créateur"
+msgstr "Skapad av"
+
+#: ochecklist/templates/ochecklist/race_home.html:49
+#: ochecklist/templates/ochecklist/report_detail.html:14
+#: ochecklist/templates/ochecklist/runner_detail.html:101
+msgid "Créé le"
+msgstr "Skapad"
+
+#: ochecklist/templates/ochecklist/race_home.html:50
+#: ochecklist/templates/ochecklist/report_detail.html:15
+#: ochecklist/templates/ochecklist/runner_detail.html:102
+msgid "Reçu le"
+msgstr "Mottagen"
+
+#: ochecklist/templates/ochecklist/race_home.html:51
+msgid "Coureurs"
+msgstr "Tävlande"
+
+#: ochecklist/templates/ochecklist/race_home.html:64
+msgid "Détail"
+msgstr "Detaljer"
+
+#: ochecklist/templates/ochecklist/race_home.html:77
+msgid "Aucun rapport O'checklist reçu pour cette course."
+msgstr "Ingen O'checklist-rapport mottagen för denna tävling."
+
+#: ochecklist/templates/ochecklist/race_home.html:78
+msgid ""
+"Les rapports apparaîtront ici après réception de l'application O'checklist."
+msgstr "Rapporterna visas här när de har tagits emot från O'checklist-appen."
 
 #: ochecklist/templates/ochecklist/report_detail.html:8
 msgid "Rapport"
@@ -54,30 +209,6 @@ msgstr "Rapport"
 #: ochecklist/templates/ochecklist/runner_detail.html:103
 msgid "Version"
 msgstr "Version"
-
-#: ochecklist/templates/ochecklist/report_detail.html:13
-#: ochecklist/templates/ochecklist/report_list.html:29
-#: ochecklist/templates/ochecklist/runner_detail.html:104
-msgid "Créateur"
-msgstr "Skapad av"
-
-#: ochecklist/templates/ochecklist/report_detail.html:14
-#: ochecklist/templates/ochecklist/report_list.html:30
-#: ochecklist/templates/ochecklist/runner_detail.html:101
-msgid "Créé le"
-msgstr "Skapad"
-
-#: ochecklist/templates/ochecklist/report_detail.html:15
-#: ochecklist/templates/ochecklist/report_list.html:31
-#: ochecklist/templates/ochecklist/runner_detail.html:102
-msgid "Reçu le"
-msgstr "Mottagen"
-
-#: ochecklist/templates/ochecklist/report_detail.html:17
-#: ochecklist/templates/ochecklist/report_list.html:28
-#: ochecklist/templates/ochecklist/runner_detail.html:100
-msgid "Événement"
-msgstr "Tävling"
 
 #: ochecklist/templates/ochecklist/report_detail.html:26
 msgid "Résumé"
@@ -203,41 +334,10 @@ msgstr "Kommentar"
 msgid "Aucun coureur dans ce rapport."
 msgstr "Ingen tävlande i den här rapporten."
 
-#: ochecklist/templates/ochecklist/report_list.html:8
-msgid "Rapports reçus"
-msgstr "Mottagna rapporter"
-
-#: ochecklist/templates/ochecklist/report_list.html:9
-#, python-format
-msgid "%(n)s rapport"
-msgid_plural "%(n)s rapports"
-msgstr[0] "%(n)s rapport"
-msgstr[1] "%(n)s rapport"
-
-#: ochecklist/templates/ochecklist/report_list.html:17
-msgid "Tout sélectionner"
-msgstr "Markera alla"
-
-#: ochecklist/templates/ochecklist/report_list.html:20
-msgid "Supprimer la sélection"
-msgstr "Ta bort markeringen"
-
-#: ochecklist/templates/ochecklist/report_list.html:32
-msgid "Coureurs"
-msgstr "Tävlande"
-
-#: ochecklist/templates/ochecklist/report_list.html:45
-msgid "Détail"
-msgstr "Detaljer"
-
-#: ochecklist/templates/ochecklist/report_list.html:58
-msgid "Aucun rapport O'checklist reçu."
-msgstr "Ingen O'checklist-rapport mottagen."
-
-#: ochecklist/templates/ochecklist/report_list.html:59
-msgid ""
-"Les rapports apparaîtront ici après réception de l'application O'checklist."
-msgstr "Rapporterna visas här när de har tagits emot från O'checklist-appen."
+#: ochecklist/templates/ochecklist/report_detail.html:149
+#: ochecklist/templates/ochecklist/runner_detail.html:116
+msgid "Tous les rapports"
+msgstr "Alla rapporter"
 
 #: ochecklist/templates/ochecklist/runner_detail.html:38
 msgctxt "ochecklist"
@@ -279,7 +379,7 @@ msgstr "Tillhörande rapport"
 msgid "Retour au rapport"
 msgstr "Tillbaka till rapporten"
 
-#: ochecklist/views.py:349
+#: ochecklist/views.py:506
 #, python-format
 msgid "%(n)s rapport supprimé."
 msgid_plural "%(n)s rapports supprimés."
@@ -288,18 +388,18 @@ msgstr[1] "%(n)s rapporter borttagna."
 
 #: results/admin.py:32 results/forms.py:86
 #: results/templates/results/race_create.html:91
-#: results/templates/results/race_manage.html:255
+#: results/templates/results/race_manage.html:372
 msgid "Site web de l'organisateur"
 msgstr "Arrangörens webbplats"
 
 #: results/admin.py:44 results/forms.py:122 results/forms.py:132
 #: results/templates/results/race_create.html:134
-#: results/templates/results/race_manage.html:296
+#: results/templates/results/race_manage.html:413
 msgid "Logo de l'organisateur"
 msgstr "Arrangörens logotyp"
 
 #: results/admin.py:47 results/templates/results/race_create.html:146
-#: results/templates/results/race_manage.html:327
+#: results/templates/results/race_manage.html:444
 msgid "SVG, PNG ou JPEG — 2 Mo maximum."
 msgstr "SVG, PNG eller JPEG — högst 2 MB."
 
@@ -315,7 +415,7 @@ msgstr "Tävlingsuppgifter"
 msgid "Accès MeOS"
 msgstr "MeOS-åtkomst"
 
-#: results/admin.py:179 results/templates/results/race_manage.html:170
+#: results/admin.py:179 results/templates/results/race_manage.html:181
 msgid "Compétition"
 msgstr "Tävling"
 
@@ -437,7 +537,7 @@ msgstr "Arrangör / klubb"
 msgid "Course au score"
 msgstr "Poängorientering"
 
-#: results/forms.py:101 results/models.py:300
+#: results/forms.py:101 results/models.py:310
 msgid "Classer les coureurs par points puis par temps en cas d'égalité"
 msgstr "Rangordna löpare efter poäng och därefter tid vid lika poäng"
 
@@ -1115,10 +1215,6 @@ msgctxt "mopstatus"
 msgid "Non participant"
 msgstr "Ej deltagande"
 
-#: results/models.py:66 results/models.py:77
-msgid "compétition"
-msgstr "Tävling"
-
 #: results/models.py:68
 msgid "organisateur"
 msgstr "Arrangör"
@@ -1135,7 +1231,7 @@ msgstr "Tävlingar"
 msgid "nationalité"
 msgstr "Nationalitet"
 
-#: results/models.py:268 results/models.py:323
+#: results/models.py:268 results/models.py:333
 msgid "gelée"
 msgstr "fryst"
 
@@ -1176,37 +1272,41 @@ msgstr "hanteringstoken"
 msgid "Secret du lien privé de gestion de la course"
 msgstr "Hemlighet till den privata hanteringslänken för tävlingen"
 
-#: results/models.py:299
+#: results/models.py:302
+msgid "jeton O'checklist"
+msgstr "O'checklist-token"
+
+#: results/models.py:304
+msgid "Secret de la page et de l'URL d'envoi O'checklist de cette course"
+msgstr "Hemlighet för denna tävlings O'checklist-sida och uppladdnings-URL"
+
+#: results/models.py:309
 msgid "course au score"
 msgstr "poängorientering"
 
-#: results/models.py:306
-msgid "créée le"
-msgstr "skapad"
-
-#: results/models.py:312
+#: results/models.py:322
 msgid "configuration compétition"
 msgstr "tävlingskonfiguration"
 
-#: results/models.py:313 results/tests/test_i18n.py:419
+#: results/models.py:323 results/tests/test_i18n.py:419
 msgid "configurations compétitions"
 msgstr "tävlingskonfigurationer"
 
-#: results/models.py:325
+#: results/models.py:335
 msgid "supprimée"
 msgstr "raderad"
 
-#: results/models.py:327
+#: results/models.py:337
 msgid "masquée"
 msgstr "dold"
 
-#: results/race_views.py:180
+#: results/race_views.py:197
 msgid ""
 "Cochez la case de confirmation : l'import remplace tous les résultats "
 "existants."
 msgstr "Markera bekräftelserutan: importen ersätter alla befintliga resultat."
 
-#: results/race_views.py:201
+#: results/race_views.py:218
 msgid ""
 "La course est gelée : aucun résultat n'a été importé. Dégèle-la dans MeOS "
 "avant de réessayer."
@@ -1214,7 +1314,7 @@ msgstr ""
 "Tävlingen är fryst: inga resultat importerades. Lås upp den i MeOS innan du "
 "försöker igen."
 
-#: results/race_views.py:216
+#: results/race_views.py:233
 #, python-format
 msgid ""
 "Résultats IOF importés : %(classes)d classe(s), %(competitors)d "
@@ -1223,15 +1323,15 @@ msgstr ""
 "IOF-resultat importerade: %(classes)d klass(er), %(competitors)d tävlande, "
 "%(teams)d lag."
 
-#: results/race_views.py:254
+#: results/race_views.py:271
 msgid "Formulaire invalide. Vérifiez les champs saisis."
 msgstr "Ogiltigt formulär. Kontrollera de ifyllda fälten."
 
-#: results/race_views.py:274
+#: results/race_views.py:291
 msgid "Conflit à la création. Réessayez une nouvelle fois."
 msgstr "Konflikt vid skapande. Försök igen."
 
-#: results/race_views.py:352
+#: results/race_views.py:391
 #, python-format
 msgid ""
 "Course « %(name)s » supprimée : résultats, clé API et lien de gestion "
@@ -1240,8 +1340,8 @@ msgstr ""
 "Tävlingen «%(name)s» raderad: resultat, API-nyckel och hanteringslänk "
 "borttagna."
 
-#: results/services.py:483 results/services.py:491 results/services.py:612
-#: results/services.py:629 results/templates/results/_split_detail_row.html:2
+#: results/services.py:516 results/services.py:524 results/services.py:645
+#: results/services.py:662 results/templates/results/_split_detail_row.html:2
 #: results/templates/results/_split_detail_row.html:35
 #: results/templates/results/competitor_detail.html:74
 #: results/templates/results/competitor_detail.html:136
@@ -1254,17 +1354,17 @@ msgstr ""
 msgid "Arrivée"
 msgstr "Mål"
 
-#: results/services.py:668
+#: results/services.py:701
 #, python-format
 msgid "au poste %(ctrls)s"
 msgstr "vid kontroll %(ctrls)s"
 
-#: results/services.py:670
+#: results/services.py:703
 #, python-format
 msgid "aux postes %(ctrls)s"
 msgstr "vid kontrollerna %(ctrls)s"
 
-#: results/services.py:672
+#: results/services.py:705
 #, python-format
 msgid ""
 "%(n)s coureur a des temps négatifs %(postes)s : probable boîtier mal "
@@ -1279,11 +1379,11 @@ msgstr[1] ""
 "%(n)s tävlande har negativa tider %(postes)s: förmodligen en enhet med "
 "felaktig synkronisering."
 
-#: results/services.py:678
+#: results/services.py:711
 msgid "Temps négatif : boîtier probablement mal synchronisé"
 msgstr "Negativ tid: enheten är förmodligen felaktigt synkroniserad"
 
-#: results/services.py:682
+#: results/services.py:715
 msgid ""
 "1 coureur a un temps négatif : probable carte SI non effacée (problème "
 "d'effacement de doigts)."
@@ -1291,11 +1391,11 @@ msgstr ""
 "1 tävlande har negativ tid: förmodligen en SI-bricka som inte har rensats "
 "(problem med rensningen)."
 
-#: results/services.py:685
+#: results/services.py:718
 msgid "Temps négatif : carte SI probablement non effacée"
 msgstr "Negativ tid: SI-brickan är förmodligen inte rensad"
 
-#: results/services.py:689
+#: results/services.py:722
 #, python-format
 msgid ""
 "%(n)s coureur a des temps négatifs sur des postes différents : probables "
@@ -1310,7 +1410,7 @@ msgstr[1] ""
 "%(n)s tävlande har negativa tider på olika kontrollpunkter: förmodligen SI-"
 "brickor som inte har rensats (problem med rensningen)."
 
-#: results/services.py:695
+#: results/services.py:728
 msgid ""
 "Temps négatifs sur des postes différents : cartes SI probablement non "
 "effacées"
@@ -1502,8 +1602,8 @@ msgstr "IOF Data Standard v3-fil"
 #: results/templates/results/meos_checker.html:49
 #: results/templates/results/race_create.html:140
 #: results/templates/results/race_create.html:144
-#: results/templates/results/race_manage.html:320
-#: results/templates/results/race_manage.html:324
+#: results/templates/results/race_manage.html:437
+#: results/templates/results/race_manage.html:441
 #: results/templates/results/verifie_moi.html:57
 #: results/templates/results/verifie_moi.html:61
 msgid "Aucun fichier choisi"
@@ -1512,7 +1612,7 @@ msgstr "Ingen fil vald"
 #: results/templates/results/_iof_import_panel.html:66
 #: results/templates/results/meos_checker.html:47
 #: results/templates/results/race_create.html:142
-#: results/templates/results/race_manage.html:322
+#: results/templates/results/race_manage.html:439
 #: results/templates/results/verifie_moi.html:59
 msgid "Choisir un fichier"
 msgstr "Välj fil"
@@ -1619,7 +1719,7 @@ msgid "Plusieurs coureurs concernés sur ce poste"
 msgstr "Flera tävlande berörda på denna kontrollpunkt"
 
 #: results/templates/results/_result_filters_bar.html:10
-#: results/templates/results/base.html:215
+#: results/templates/results/base.html:210
 #: results/templates/results/relay_results.html:51
 msgid "Masquer abandons"
 msgstr "Dölj avbrott"
@@ -1807,33 +1907,29 @@ msgstr "Dragningskontroll"
 msgid "Vérifie moi (CSV)"
 msgstr "Vérifie moi (CSV)"
 
-#: results/templates/results/base.html:139
-msgid "Atelier Départ"
-msgstr "Startkontroll"
-
-#: results/templates/results/base.html:145
+#: results/templates/results/base.html:140
 #: results/templates/results/markdown_content.html:11
 #: results/templates/results/tuto.html:11
 msgid "Tutoriels"
 msgstr "Guider"
 
-#: results/templates/results/base.html:174
+#: results/templates/results/base.html:169
 msgid "Données MeOS"
 msgstr "MeOS-data"
 
-#: results/templates/results/base.html:176
+#: results/templates/results/base.html:171
 msgid "Hébergé par"
 msgstr "Hostas av"
 
-#: results/templates/results/base.html:186
+#: results/templates/results/base.html:181
 msgid "Retour en haut de page"
 msgstr "Tillbaka till sidans topp"
 
-#: results/templates/results/base.html:186
+#: results/templates/results/base.html:181
 msgid "Retour en haut"
 msgstr "Till upp"
 
-#: results/templates/results/base.html:211
+#: results/templates/results/base.html:206
 #: results/templates/results/class_results.html:118
 #: results/templates/results/course_results.html:81
 #: results/templates/results/org_results.html:46
@@ -1841,7 +1937,7 @@ msgstr "Till upp"
 msgid "1er"
 msgstr "1:a"
 
-#: results/templates/results/base.html:212
+#: results/templates/results/base.html:207
 #: results/templates/results/class_results.html:119
 #: results/templates/results/course_results.html:82
 #: results/templates/results/org_results.html:48
@@ -1849,7 +1945,7 @@ msgstr "1:a"
 msgid "2e"
 msgstr "2:a"
 
-#: results/templates/results/base.html:213
+#: results/templates/results/base.html:208
 #: results/templates/results/class_results.html:120
 #: results/templates/results/course_results.html:83
 #: results/templates/results/org_results.html:50
@@ -1857,7 +1953,7 @@ msgstr "2:a"
 msgid "3e"
 msgstr "3:e"
 
-#: results/templates/results/base.html:214
+#: results/templates/results/base.html:209
 msgid "Afficher abandons"
 msgstr "Visa avbrott"
 
@@ -3173,17 +3269,17 @@ msgstr ""
 "        privat hanteringslänk skapas automatiskt."
 
 #: results/templates/results/race_create.html:55
-#: results/templates/results/race_manage.html:222
+#: results/templates/results/race_manage.html:339
 msgid "Nom de la course *"
 msgstr "Tävlingens namn *"
 
 #: results/templates/results/race_create.html:67
-#: results/templates/results/race_manage.html:233
+#: results/templates/results/race_manage.html:350
 msgid "Date *"
 msgstr "Datum *"
 
 #: results/templates/results/race_create.html:79
-#: results/templates/results/race_manage.html:244
+#: results/templates/results/race_manage.html:361
 msgid "Organisateur / club *"
 msgstr "Arrangör / klubb *"
 
@@ -3242,11 +3338,6 @@ msgstr ""
 msgid "Importer des résultats IOF"
 msgstr "Importera IOF-resultat"
 
-#: results/templates/results/race_import_iof.html:13
-#: results/templates/results/race_manage.html:26
-msgid "Gestion de course"
-msgstr "Tävlingshantering"
-
 #: results/templates/results/race_manage.html:36
 #, python-format
 msgid "CID interne : %(cid)s"
@@ -3277,7 +3368,23 @@ msgstr "Tävlingsuppgifterna har uppdaterats."
 msgid "Résultats IOF importés : les anciens résultats ont été remplacés."
 msgstr "IOF-resultat importerade: de tidigare resultaten har ersatts."
 
+#: results/templates/results/race_manage.html:70
+msgid "Nouvelle URL O'checklist générée."
+msgstr "Ny O'checklist-URL genererad."
+
 #: results/templates/results/race_manage.html:71
+msgid ""
+"L'ancienne page et l'ancienne URL d'envoi ne fonctionnent plus : mettez à "
+"jour l'application."
+msgstr ""
+"Den gamla sidan och den gamla uppladdnings-URL:en fungerar inte längre: "
+"uppdatera appen."
+
+#: results/templates/results/race_manage.html:76
+msgid "Réglage du relais DNS enregistré."
+msgstr "Inställningen för DNS-vidarebefordran har sparats."
+
+#: results/templates/results/race_manage.html:82
 msgid ""
 "Ce lien est <strong>privé</strong> : toute personne qui le possède peut\n"
 "  afficher la clé API et la régénérer. Conservez-le précieusement (avec la\n"
@@ -3287,25 +3394,25 @@ msgstr ""
 "  visa API-nyckeln och generera om den. Spara den noga (tillsammans med\n"
 "  det utskrivna arket nedan)."
 
-#: results/templates/results/race_manage.html:78
+#: results/templates/results/race_manage.html:89
 msgid "Copier le lien de gestion"
 msgstr "Kopiera hanteringslänken"
 
-#: results/templates/results/race_manage.html:83
+#: results/templates/results/race_manage.html:94
 msgid "Régénérer le lien de gestion ? L\\'ancien lien ne fonctionnera plus."
 msgstr "Generera om hanteringslänken? Den gamla länken slutar att fungera."
 
-#: results/templates/results/race_manage.html:88
+#: results/templates/results/race_manage.html:99
 msgid "Régénérer le lien de gestion"
 msgstr "Generera om hanteringslänken"
 
-#: results/templates/results/race_manage.html:96
-#: results/templates/results/race_manage.html:102
+#: results/templates/results/race_manage.html:107
+#: results/templates/results/race_manage.html:113
 #: results/tests/test_i18n.py:446
 msgid "Méthode de saisie des résultats"
 msgstr "Metod för resultatinmatning"
 
-#: results/templates/results/race_manage.html:100
+#: results/templates/results/race_manage.html:111
 msgid ""
 "Choisissez la méthode utilisée pour transmettre les résultats de cette "
 "course. Seul le panneau correspondant est affiché."
@@ -3313,90 +3420,161 @@ msgstr ""
 "Välj metoden som används för att skicka in tävlingens resultat. Endast "
 "motsvarande panel visas."
 
-#: results/templates/results/race_manage.html:106
+#: results/templates/results/race_manage.html:117
 msgid "MeOS (MOP)"
 msgstr "MeOS (MOP)"
 
-#: results/templates/results/race_manage.html:111
+#: results/templates/results/race_manage.html:122
 #: results/tests/test_i18n.py:447
 msgid "Fichier IOF XML"
 msgstr "IOF XML-fil"
 
-#: results/templates/results/race_manage.html:122
+#: results/templates/results/race_manage.html:133
 msgid "Importer un fichier IOF"
 msgstr "Importera en IOF-fil"
 
-#: results/templates/results/race_manage.html:132
+#: results/templates/results/race_manage.html:143
 msgid "Paramètres à saisir dans MeOS"
 msgstr "Inställningar att ange i MeOS"
 
-#: results/templates/results/race_manage.html:135
+#: results/templates/results/race_manage.html:146
 msgid "Imprimer / PDF"
 msgstr "Skriva ut / PDF"
 
-#: results/templates/results/race_manage.html:144
+#: results/templates/results/race_manage.html:155
 msgid "URL d'envoi"
 msgstr "Sänd-URL"
 
-#: results/templates/results/race_manage.html:150
+#: results/templates/results/race_manage.html:161
 msgid "Copier l'URL"
 msgstr "Kopiera URL:en"
 
-#: results/templates/results/race_manage.html:163
+#: results/templates/results/race_manage.html:174
 msgid "Copier la clé"
 msgstr "Kopiera nyckeln"
 
-#: results/templates/results/race_manage.html:171
+#: results/templates/results/race_manage.html:182
 msgid "laisser vide"
 msgstr "lämna tomt"
 
-#: results/templates/results/race_manage.html:174
+#: results/templates/results/race_manage.html:185
 msgid "Compression ZIP"
 msgstr "ZIP-komprimering"
 
-#: results/templates/results/race_manage.html:175
+#: results/templates/results/race_manage.html:186
 msgid "Désactivée"
 msgstr "Avstängd"
 
-#: results/templates/results/race_manage.html:178
+#: results/templates/results/race_manage.html:189
 msgid "Intervalle"
 msgstr "Intervall"
 
-#: results/templates/results/race_manage.html:179
+#: results/templates/results/race_manage.html:190
 msgid "0 seconde"
 msgstr "0 sekund"
 
-#: results/templates/results/race_manage.html:182
+#: results/templates/results/race_manage.html:193
 msgid "Format"
 msgstr "Format"
 
-#: results/templates/results/race_manage.html:191
+#: results/templates/results/race_manage.html:202
 msgid ""
 "Régénérer la clé API ? L\\'ancienne clé deviendra immédiatement invalide."
 msgstr "Generera om API-nyckeln? Den gamla nyckeln blir omedeligt ogiltig."
 
-#: results/templates/results/race_manage.html:195
+#: results/templates/results/race_manage.html:206
 msgid "Régénérer la clé"
 msgstr "Generera om nyckeln"
 
-#: results/templates/results/race_manage.html:212
+#: results/templates/results/race_manage.html:224
+msgid "Atelier de départ (O'checklist)"
+msgstr "Startkontroll (O'checklist)"
+
+#: results/templates/results/race_manage.html:228
+msgid ""
+"L'application O'checklist envoie les pointages et changements de puce à "
+"cette course.\n"
+"      Les puces modifiées sont relayées vers MeOS par le protocole MIP ; le "
+"relais des DNS est optionnel."
+msgstr ""
+"O'checklist-appen skickar avprickningar och brickyten till denna tävling. "
+"Ändrade brickor vidarebefordras till MeOS via MIP; DNS-vidarebefordran är "
+"valfri."
+
+#: results/templates/results/race_manage.html:235
+msgid "Page de suivi"
+msgstr "Övervakningssida"
+
+#: results/templates/results/race_manage.html:264
+msgid "URL du serveur MIP"
+msgstr "URL till MIP-servern"
+
+#: results/templates/results/race_manage.html:275
+msgid ""
+"À saisir comme adresse du serveur MIP dans MeOS. Aucun mot de passe n'est "
+"nécessaire : l'URL est secrète."
+msgstr ""
+"Ange som adress till MIP-servern i MeOS. Inget lösenord krävs: URL:en är "
+"hemlig."
+
+#: results/templates/results/race_manage.html:280
+msgid "Relais des DNS"
+msgstr "DNS-vidarebefordran"
+
+#: results/templates/results/race_manage.html:284
+msgid "Activé"
+msgstr "Aktiverad"
+
+#: results/templates/results/race_manage.html:286
+msgid "Désactivé"
+msgstr "Inaktiverad"
+
+#: results/templates/results/race_manage.html:295
+msgid "Désactiver le relais DNS"
+msgstr "Stäng av DNS-vidarebefordran"
+
+#: results/templates/results/race_manage.html:300
+msgid "Activer le relais DNS"
+msgstr "Aktivera DNS-vidarebefordran"
+
+#: results/templates/results/race_manage.html:306
+msgid ""
+"Quand il est activé, un DNS est transmis à MeOS et effacé dès que le coureur "
+"prend le départ."
+msgstr ""
+"När den är aktiverad skickas en DNS till MeOS och rensas så snart löparen "
+"startar."
+
+#: results/templates/results/race_manage.html:314
+msgid ""
+"Régénérer l'URL O'checklist ? L'ancienne page et l'ancienne URL d'envoi ne "
+"fonctionneront plus."
+msgstr ""
+"Generera om O'checklist-URL:en? Den gamla sidan och den gamla uppladdnings-"
+"URL:en slutar fungera."
+
+#: results/templates/results/race_manage.html:321
+msgid "Régénérer l'URL O'checklist"
+msgstr "Generera om O'checklist-URL:en"
+
+#: results/templates/results/race_manage.html:329
 msgid "Modifier l'événement"
 msgstr "Redigera tävlingen"
 
-#: results/templates/results/race_manage.html:337
+#: results/templates/results/race_manage.html:454
 msgid "Enregistrer les modifications"
 msgstr "Spara ändringarna"
 
-#: results/templates/results/race_manage.html:341
+#: results/templates/results/race_manage.html:458
 msgid "Créer une autre course"
 msgstr "Skapa en annan tävling"
 
-#: results/templates/results/race_manage.html:352
+#: results/templates/results/race_manage.html:469
 #: results/tests/test_i18n.py:448
 msgid "Zone de danger"
 msgstr "Farlig zon"
 
-#: results/templates/results/race_manage.html:356
+#: results/templates/results/race_manage.html:473
 msgid ""
 "La suppression est définitive : résultats, clé API et lien de gestion seront "
 "effacés. Cette action est irréversible."
@@ -3404,7 +3582,7 @@ msgstr ""
 "Borttagningen är permanent: resultat, API-nyckel och hanteringslänk raderas. "
 "Åtgärden kan inte ångras."
 
-#: results/templates/results/race_manage.html:359
+#: results/templates/results/race_manage.html:476
 msgid ""
 "Supprimer définitivement cette course ? Toutes les données seront effacées "
 "(résultats, clé API, lien de gestion) et ce lien ne fonctionnera plus. "
@@ -3414,7 +3592,7 @@ msgstr ""
 "nyckel, hanteringslänk) och den här länken kommer inte längre att fungera. "
 "Åtgärden kan inte ångras."
 
-#: results/templates/results/race_manage.html:363
+#: results/templates/results/race_manage.html:480
 msgid "Supprimer la course"
 msgstr "Radera tävlingen"
 
@@ -3903,6 +4081,9 @@ msgstr "Byt lösenord"
 #: templates/admin/base_site.html:77
 msgid "Log out"
 msgstr "Logga ut"
+
+#~ msgid "Atelier Départ"
+#~ msgstr "Startkontroll"
 
 #~ msgid "Rg"
 #~ msgstr "Pl."

@@ -51,3 +51,12 @@ def _no_neg_time_stats_db():
          patch('results.views.is_score_race', return_value=False), \
          patch('results.classViews.is_score_race', return_value=False):
         yield
+
+
+@pytest.fixture(autouse=True)
+def _mip_config_sans_db():
+    """La page de gestion lit la config MIP : jamais de base dans les tests."""
+    from types import SimpleNamespace
+    with patch('results.race_views.mip_services.get_race_config',
+               return_value=SimpleNamespace(relay_dns=False)):
+        yield

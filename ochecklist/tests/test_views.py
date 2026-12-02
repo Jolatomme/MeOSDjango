@@ -4,8 +4,8 @@ Tests pour les vues de ochecklist (DB entièrement mockée).
 Couvre :
   - ochecklist_update : auth header, Content-Digest, gzip, YAML valide,
     YAML invalide, structure invalide, event manquant, mise à jour d'un
-    rapport existant, gestion des ChangeLogs
-  - report_list
+    rapport existant, gestion des ChangeLogs, relais MIP
+  - race_home et report_version (scopés par le jeton de course)
   - clear_reports : GET/POST sans/avec IDs
   - report_detail : tri, compteurs, 404
   - runner_detail : 200, 404
@@ -28,12 +28,14 @@ from ochecklist.models import OchecklistReport
 from ochecklist.views import (
     build_report_version,
     ochecklist_update,
-    report_list,
+    race_home,
     report_version,
     clear_reports,
     report_detail,
     runner_detail,
 )
+
+TOKEN = 'test-token'
 
 
 # ─── Fixtures ─────────────────────────────────────────────────────────────────
@@ -48,6 +50,28 @@ def _disable_messages():
     """Neutralise django.contrib.messages pour éviter l'accès à request._messages."""
     with patch.object(ochecklist_views, 'messages'):
         yield
+
+
+@pytest.fixture(autouse=True)
+def _race_context():
+    """Résout le jeton sans base et neutralise les appels annexes.
+
+    Le jeton est résolu par ``_config_for_token`` (patché ici) ; la
+    compétition et le relais MIP ne doivent jamais toucher la base dans ces
+    tests unitaires.
+    """
+    config = MagicMock(cid=42, ochecklist_token=TOKEN,
+                       manage_token='manage-token')
+    with patch.object(ochecklist_views, '_config_for_token',
+                      return_value=config) as mock_config, \
+         patch.object(ochecklist_views, '_competition_for_config',
+                      return_value=None), \
+         patch.object(ochecklist_views, '_relay_to_mip') as mock_relay:
+        yield {
+            'config': config,
+            'config_for_token': mock_config,
+            'relay': mock_relay,
+        }
 
 
 @pytest.fixture
@@ -129,7 +153,7 @@ class TestOchecklistUpdateAuthHeader:
 
     def test_header_manquant_retourne_401(self, factory, auth_settings):
         request = self._post(factory)
-        response = ochecklist_update(request)
+        response = ochecklist_update(request, TOKEN)
         assert response.status_code == 401
         assert b'Unauthorized' in response.content
 
@@ -138,7 +162,7 @@ class TestOchecklistUpdateAuthHeader:
             factory,
             HTTP_X_OCHECKLIST_TOKEN='wrong-token',
         )
-        response = ochecklist_update(request)
+        response = ochecklist_update(request, TOKEN)
         assert response.status_code == 401
 
     def test_header_correct(self, factory, auth_settings):
@@ -156,7 +180,7 @@ class TestOchecklistUpdateAuthHeader:
                 body=body,
                 HTTP_X_OCHECKLIST_TOKEN='secret-token',
             )
-            response = ochecklist_update(request)
+            response = ochecklist_update(request, TOKEN)
             assert response.status_code == 200
 
     def test_header_vide_settings_pas_de_check(self, factory):
@@ -179,7 +203,7 @@ class TestOchecklistUpdateAuthHeader:
                     data=body,
                     content_type='application/yaml',
                 )
-                response = ochecklist_update(request)
+                response = ochecklist_update(request, TOKEN)
                 assert response.status_code == 200
 
     def test_header_key_avec_tirets(self, factory):
@@ -203,7 +227,7 @@ class TestOchecklistUpdateAuthHeader:
                     content_type='application/yaml',
                     HTTP_X_CUSTOM_AUTH='val',
                 )
-                response = ochecklist_update(request)
+                response = ochecklist_update(request, TOKEN)
                 assert response.status_code == 200
 
 
@@ -219,7 +243,7 @@ class TestOchecklistUpdateContentDigest:
             content_type='application/yaml',
             HTTP_CONTENT_DIGEST='sha-256=YWJjZA==',
         )
-        response = ochecklist_update(request)
+        response = ochecklist_update(request, TOKEN)
         assert response.status_code == 400
         assert b'Invalid Content-Digest' in response.content
 
@@ -239,7 +263,7 @@ class TestOchecklistUpdateContentDigest:
                 content_type='application/yaml',
                 HTTP_CONTENT_DIGEST=digest_header(body, 'sha-256'),
             )
-            response = ochecklist_update(request)
+            response = ochecklist_update(request, TOKEN)
             assert response.status_code == 200
 
     def test_digest_sha512_match(self, factory):
@@ -258,7 +282,7 @@ class TestOchecklistUpdateContentDigest:
                 content_type='application/yaml',
                 HTTP_CONTENT_DIGEST=digest_header(body, 'sha-512'),
             )
-            response = ochecklist_update(request)
+            response = ochecklist_update(request, TOKEN)
             assert response.status_code == 200
 
     def test_digest_md5_match(self, factory):
@@ -277,7 +301,7 @@ class TestOchecklistUpdateContentDigest:
                 content_type='application/yaml',
                 HTTP_CONTENT_DIGEST=digest_header(body, 'md5'),
             )
-            response = ochecklist_update(request)
+            response = ochecklist_update(request, TOKEN)
             assert response.status_code == 200
 
 
@@ -308,7 +332,7 @@ class TestOchecklistUpdateGzip:
                 HTTP_CONTENT_ENCODING='gzip',
                 HTTP_CONTENT_DIGEST=digest_header(compressed, 'sha-256'),
             )
-            response = ochecklist_update(request)
+            response = ochecklist_update(request, TOKEN)
             assert response.status_code == 200
             # Le runner créé doit avoir le nom du YAML décompressé
             kwargs = MockRunner.objects.create.call_args.kwargs
@@ -333,7 +357,7 @@ class TestOchecklistUpdateGzip:
                 HTTP_CONTENT_ENCODING='gzip',
                 HTTP_CONTENT_DIGEST=digest_header(payload, 'sha-256'),
             )
-            response = ochecklist_update(request)
+            response = ochecklist_update(request, TOKEN)
             assert response.status_code == 400
 
     def test_gzip_bombe_retourne_413(self, factory):
@@ -346,7 +370,7 @@ class TestOchecklistUpdateGzip:
                 content_type='application/yaml',
                 HTTP_CONTENT_ENCODING='gzip',
             )
-            response = ochecklist_update(request)
+            response = ochecklist_update(request, TOKEN)
             assert response.status_code == 413
             assert b'Payload too large' in response.content
 
@@ -366,7 +390,7 @@ class TestOchecklistUpdateYAMLParsing:
     def test_yaml_invalide(self, factory):
         """Un payload non-YAML retourne 400."""
         request = self._post(factory, b'{ invalid: : yaml :::')
-        response = ochecklist_update(request)
+        response = ochecklist_update(request, TOKEN)
         assert response.status_code == 400
         assert b'Invalid YAML' in response.content
 
@@ -374,7 +398,7 @@ class TestOchecklistUpdateYAMLParsing:
         """La racine YAML doit être un dict, pas une liste."""
         payload = yaml.dump([{'a': 1}]).encode('utf-8')
         request = self._post(factory, payload)
-        response = ochecklist_update(request)
+        response = ochecklist_update(request, TOKEN)
         assert response.status_code == 400
         assert b'Invalid' in response.content
 
@@ -382,7 +406,7 @@ class TestOchecklistUpdateYAMLParsing:
         """Clé 'Data' absente → 400."""
         payload = yaml.dump({'Version': '1.5'}).encode('utf-8')
         request = self._post(factory, payload)
-        response = ochecklist_update(request)
+        response = ochecklist_update(request, TOKEN)
         assert response.status_code == 400
 
     def test_data_vide(self, factory):
@@ -396,7 +420,7 @@ class TestOchecklistUpdateYAMLParsing:
             MockReport.objects.filter.return_value.order_by.return_value.first.return_value = None
 
             body = make_yaml(runners=[])
-            response = ochecklist_update(self._post(factory, body))
+            response = ochecklist_update(self._post(factory, body), TOKEN)
             assert response.status_code == 200
             MockRunner.objects.create.assert_not_called()
 
@@ -412,7 +436,7 @@ class TestOchecklistUpdateValidation:
             '/ochecklist/update/',
             data=body,
             content_type='application/yaml',
-        ))
+        ), TOKEN)
 
     def _base(self, **overrides):
         payload = {
@@ -493,7 +517,7 @@ class TestOchecklistUpdateValidation:
             '/ochecklist/update/',
             data=b'\xff\xfe\x00invalid',
             content_type='application/yaml',
-        ))
+        ), TOKEN)
         assert response.status_code == 400
         assert b'UTF-8 required' in response.content
 
@@ -618,7 +642,7 @@ EndOfData:
                 data=self.OFFICIAL_YAML.encode('utf-8'),
                 content_type='application/yaml',
             )
-            response = ochecklist_update(request)
+            response = ochecklist_update(request, TOKEN)
             assert response.status_code == 200
             assert response.content == b'OK'
 
@@ -680,16 +704,39 @@ class TestOchecklistUpdateReportLifecycle:
                 data=body,
                 content_type='application/yaml',
             )
-            response = ochecklist_update(request)
+            response = ochecklist_update(request, TOKEN)
             assert response.status_code == 200
             m['Report'].objects.create.assert_called_once()
             kwargs = m['Report'].objects.create.call_args.kwargs
             assert kwargs['event'] == 'New Event'
             assert kwargs['version'] == '1.5'
             assert kwargs['creator'] == 'O Checklist Test'
+            assert kwargs['cid'] == 42
             m['Runner'].objects.create.assert_called_once()
         finally:
             self._teardown_mocks()
+
+    def test_relais_mip_appele_apres_rapport(self, factory, _race_context):
+        m = self._setup_mocks(existing_report=None)
+        try:
+            body = make_yaml(runners=[make_runner()])
+            request = factory.post(
+                '/ochecklist/update/',
+                data=body,
+                content_type='application/yaml',
+            )
+            response = ochecklist_update(request, TOKEN)
+            assert response.status_code == 200
+            report = m['Report'].objects.create.return_value
+            _race_context['relay'].assert_called_once_with(report, 42)
+        finally:
+            self._teardown_mocks()
+
+    def test_echec_relais_ne_casse_pas_l_upload(self):
+        from ochecklist.views import _relay_to_mip
+        with patch('meosmip.relay.relay_updates',
+                   side_effect=RuntimeError('mip down')):
+            _relay_to_mip(MagicMock(id=1), 42)   # ne lève pas
 
     def test_event_manquant(self, factory):
         m = self._setup_mocks()
@@ -700,7 +747,7 @@ class TestOchecklistUpdateReportLifecycle:
                 data=body,
                 content_type='application/yaml',
             )
-            response = ochecklist_update(request)
+            response = ochecklist_update(request, TOKEN)
             assert response.status_code == 200
             kwargs = m['Report'].objects.create.call_args.kwargs
             assert kwargs['event'] is None
@@ -718,7 +765,7 @@ class TestOchecklistUpdateReportLifecycle:
                 data=yaml.dump(payload).encode('utf-8'),
                 content_type='application/yaml',
             )
-            response = ochecklist_update(request)
+            response = ochecklist_update(request, TOKEN)
             assert response.status_code == 200
             kwargs = m['Report'].objects.create.call_args.kwargs
             assert kwargs['event'] is None
@@ -740,7 +787,7 @@ class TestOchecklistUpdateReportLifecycle:
                 data=body,
                 content_type='application/yaml',
             )
-            response = ochecklist_update(request)
+            response = ochecklist_update(request, TOKEN)
             assert response.status_code == 200
             report_mock.save.assert_called_once()
             m['Report'].objects.create.assert_not_called()
@@ -776,7 +823,7 @@ class TestOchecklistUpdateReportLifecycle:
                 data=body,
                 content_type='application/yaml',
             )
-            response = ochecklist_update(request)
+            response = ochecklist_update(request, TOKEN)
             assert response.status_code == 200
             report_mock.runners.filter.assert_any_call(runner_id='R42')
             runner_mock.save.assert_called_once()
@@ -810,7 +857,7 @@ class TestOchecklistUpdateReportLifecycle:
                 data=body,
                 content_type='application/yaml',
             )
-            response = ochecklist_update(request)
+            response = ochecklist_update(request, TOKEN)
             assert response.status_code == 200
             report_mock.runners.filter.assert_any_call(bib='7')
             runner_mock.save.assert_called_once()
@@ -843,7 +890,7 @@ class TestOchecklistUpdateReportLifecycle:
                 data=body,
                 content_type='application/yaml',
             )
-            response = ochecklist_update(request)
+            response = ochecklist_update(request, TOKEN)
             assert response.status_code == 200
             report_mock.runners.filter.assert_any_call(name='Alice')
             runner_mock.save.assert_called_once()
@@ -867,7 +914,7 @@ class TestOchecklistUpdateReportLifecycle:
                 data=body,
                 content_type='application/yaml',
             )
-            response = ochecklist_update(request)
+            response = ochecklist_update(request, TOKEN)
             assert response.status_code == 200
             report_mock.runners.all().delete.assert_not_called()
             runner_mock.save.assert_called_once()
@@ -889,7 +936,7 @@ class TestOchecklistUpdateReportLifecycle:
                 data=body,
                 content_type='application/yaml',
             )
-            response = ochecklist_update(request)
+            response = ochecklist_update(request, TOKEN)
             assert response.status_code == 200
             assert m['Runner'].objects.create.call_count == 3
         finally:
@@ -914,7 +961,7 @@ class TestOchecklistUpdateReportLifecycle:
                 data=body,
                 content_type='application/yaml',
             )
-            response = ochecklist_update(request)
+            response = ochecklist_update(request, TOKEN)
             assert response.status_code == 200
             kwargs = m['Runner'].objects.create.call_args.kwargs
             assert kwargs['name'] == 'Minimal'
@@ -945,7 +992,7 @@ class TestOchecklistUpdateReportLifecycle:
                 data=body,
                 content_type='application/yaml',
             )
-            response = ochecklist_update(request)
+            response = ochecklist_update(request, TOKEN)
             assert response.status_code == 200
             kwargs = m['Report'].objects.create.call_args.kwargs
             assert kwargs['created'] == dt
@@ -971,7 +1018,7 @@ class TestOchecklistUpdateReportLifecycle:
                 data=body,
                 content_type='application/yaml',
             )
-            response = ochecklist_update(request)
+            response = ochecklist_update(request, TOKEN)
             assert response.status_code == 200
             kwargs = m['Report'].objects.create.call_args.kwargs
             assert kwargs['created'] == expected
@@ -997,7 +1044,7 @@ class TestOchecklistUpdateReportLifecycle:
                 data=body,
                 content_type='application/yaml',
             )
-            response = ochecklist_update(request)
+            response = ochecklist_update(request, TOKEN)
             assert response.status_code == 200
             kwargs = m['Report'].objects.create.call_args.kwargs
             assert kwargs['event'] == dt.isoformat()
@@ -1021,7 +1068,7 @@ class TestOchecklistUpdateReportLifecycle:
                 data=body,
                 content_type='application/yaml',
             )
-            response = ochecklist_update(request)
+            response = ochecklist_update(request, TOKEN)
             assert response.status_code == 400
             m['Report'].objects.create.assert_not_called()
         finally:
@@ -1054,7 +1101,7 @@ class TestOchecklistUpdateToDatetime:
                 data=body,
                 content_type='application/yaml',
             )
-            response = ochecklist_update(request)
+            response = ochecklist_update(request, TOKEN)
             return response, MockReport
 
     def test_datetime_naif_devient_aware(self, factory):
@@ -1155,7 +1202,7 @@ class TestOchecklistUpdateChangeLog:
         m = self._setup(None)
         try:
             body = make_yaml(runners=[make_runner(changelog=None)])
-            response = ochecklist_update(self._post(factory, body))
+            response = ochecklist_update(self._post(factory, body), TOKEN)
             assert response.status_code == 200
             m['ChangeLog'].objects.create.assert_not_called()
         finally:
@@ -1166,7 +1213,7 @@ class TestOchecklistUpdateChangeLog:
         m = self._setup({})
         try:
             body = make_yaml(runners=[make_runner(changelog={})])
-            response = ochecklist_update(self._post(factory, body))
+            response = ochecklist_update(self._post(factory, body), TOKEN)
             assert response.status_code == 200
             m['ChangeLog'].objects.create.assert_not_called()
         finally:
@@ -1180,7 +1227,7 @@ class TestOchecklistUpdateChangeLog:
             body = make_yaml(runners=[make_runner(
                 changelog={'DNS': '2024-10-12T12:34:56+02:00'},
             )])
-            response = ochecklist_update(self._post(factory, body))
+            response = ochecklist_update(self._post(factory, body), TOKEN)
             assert response.status_code == 200
             m['ChangeLog'].objects.create.assert_called_once()
             kwargs = m['ChangeLog'].objects.create.call_args.kwargs
@@ -1209,7 +1256,7 @@ class TestOchecklistUpdateChangeLog:
         m = self._setup(cl)
         try:
             body = make_yaml(runners=[make_runner(changelog=cl)])
-            response = ochecklist_update(self._post(factory, body))
+            response = ochecklist_update(self._post(factory, body), TOKEN)
             assert response.status_code == 200
             m['ChangeLog'].objects.create.assert_called_once()
             kwargs = m['ChangeLog'].objects.create.call_args.kwargs
@@ -1230,7 +1277,7 @@ class TestOchecklistUpdateChangeLog:
         m = self._setup({'DNS': dt})
         try:
             body = make_yaml(runners=[make_runner(changelog={'DNS': dt})])
-            response = ochecklist_update(self._post(factory, body))
+            response = ochecklist_update(self._post(factory, body), TOKEN)
             assert response.status_code == 200
             kwargs = m['ChangeLog'].objects.create.call_args.kwargs
             assert kwargs['dns'] == dt
@@ -1254,7 +1301,7 @@ class TestOchecklistUpdateChangeLog:
                 name='Alice',
                 changelog={'DNS': '2024-10-12T12:34:56+02:00'},
             )])
-            response = ochecklist_update(self._post(factory, body))
+            response = ochecklist_update(self._post(factory, body), TOKEN)
             assert response.status_code == 200
             m['ChangeLog'].objects.get_or_create.assert_called_once()
             changelog_mock.save.assert_called_once()
@@ -1286,7 +1333,7 @@ class TestOchecklistUpdateChangeLog:
             runner['Runner']['Bib'] = '7'
             runner['Runner']['StartType'] = 'Free'
             body = make_yaml(event='Same Event', runners=[runner])
-            response = ochecklist_update(self._post(factory, body))
+            response = ochecklist_update(self._post(factory, body), TOKEN)
             assert response.status_code == 200
             assert runner_mock.bib == '7'
             assert runner_mock.start_type == 'Free'
@@ -1309,7 +1356,7 @@ class TestOchecklistUpdateChangeLog:
             body = make_yaml(runners=[make_runner(
                 changelog={'CleInconnue': '2024-10-12T12:34:56+02:00'},
             )])
-            response = ochecklist_update(self._post(factory, body))
+            response = ochecklist_update(self._post(factory, body), TOKEN)
             assert response.status_code == 200
             m['ChangeLog'].objects.create.assert_not_called()
         finally:
@@ -1319,7 +1366,7 @@ class TestOchecklistUpdateChangeLog:
         m = self._setup(None)
         try:
             body = make_yaml(runners=[make_runner()])
-            response = ochecklist_update(self._post(factory, body))
+            response = ochecklist_update(self._post(factory, body), TOKEN)
             assert response.status_code == 200
             m['tx'].atomic.assert_called_once()
         finally:
@@ -1333,30 +1380,42 @@ class TestOchecklistUpdateMethodNotAllowed:
 
     def test_get_retourne_405(self, factory):
         request = factory.get('/ochecklist/update/')
-        response = ochecklist_update(request)
+        response = ochecklist_update(request, TOKEN)
         assert response.status_code == 405
 
 
-# ─── Tests report_list ────────────────────────────────────────────────────────
+# ─── Tests build_report_version ───────────────────────────────────────────────
 
 class TestBuildReportVersion:
 
-    def test_version_globale(self):
+    def test_version_course(self):
         with patch('ochecklist.views.OchecklistReport') as MockReport:
-            MockReport.objects.aggregate.return_value = {
+            MockReport.objects.filter.return_value.aggregate.return_value = {
                 'latest_created': datetime.datetime(2024, 10, 12, 12, 0),
                 'latest_received': datetime.datetime(2024, 10, 12, 12, 1),
                 'report_count': 2,
                 'runner_count': 5,
                 'latest_runner': 9,
             }
-            version = build_report_version()
+            version = build_report_version(cid=42)
             assert version == '2024-10-12 12:00:00|2024-10-12 12:01:00|2|5|9'
-            MockReport.objects.aggregate.assert_called_once()
+            MockReport.objects.filter.assert_called_once_with(cid=42)
+            MockReport.objects.filter.return_value.aggregate.assert_called_once()
 
-    def test_version_globale_vide(self):
+    def test_version_course_vide(self):
         with patch('ochecklist.views.OchecklistReport') as MockReport:
-            MockReport.objects.aggregate.return_value = {
+            MockReport.objects.filter.return_value.aggregate.return_value = {
+                'latest_created': None,
+                'latest_received': None,
+                'report_count': 0,
+                'runner_count': 0,
+                'latest_runner': None,
+            }
+            assert build_report_version(cid=42) == '||0|0|'
+
+    def test_version_sans_cid(self):
+        with patch('ochecklist.views.OchecklistReport') as MockReport:
+            MockReport.objects.all.return_value.aggregate.return_value = {
                 'latest_created': None,
                 'latest_received': None,
                 'report_count': 0,
@@ -1364,6 +1423,7 @@ class TestBuildReportVersion:
                 'latest_runner': None,
             }
             assert build_report_version() == '||0|0|'
+            MockReport.objects.filter.assert_not_called()
 
     def test_version_rapport(self):
         report = MagicMock(created=datetime.datetime(2024, 10, 12, 12, 0))
@@ -1377,87 +1437,96 @@ class TestBuildReportVersion:
 
 class TestReportVersionView:
 
-    def test_version_globale_json(self, factory):
-        request = factory.get('/ochecklist/version/')
-        with patch('ochecklist.views.build_report_version', return_value='v1'):
-            response = report_version(request)
+    def test_version_course_json(self, factory):
+        request = factory.get(f'/ochecklist/{TOKEN}/version/')
+        with patch('ochecklist.views.build_report_version', return_value='v1') as mock_version:
+            response = report_version(request, TOKEN)
         assert response.status_code == 200
         assert response['Content-Type'] == 'application/json'
         assert json.loads(response.content) == {'version': 'v1'}
+        mock_version.assert_called_once_with(None, cid=42)
 
     def test_version_par_rapport(self, factory):
         report = MagicMock(id=3)
-        request = factory.get('/ochecklist/version/', data={'report': '3'})
+        request = factory.get(
+            f'/ochecklist/{TOKEN}/version/', data={'report': '3'},
+        )
         with patch('ochecklist.views.get_object_or_404', return_value=report) as mock_get, \
              patch('ochecklist.views.build_report_version', return_value='v3') as mock_version:
-            response = report_version(request)
-        mock_get.assert_called_once_with(OchecklistReport, id=3)
-        mock_version.assert_called_once_with(report)
+            response = report_version(request, TOKEN)
+        mock_get.assert_called_once_with(OchecklistReport, id=3, cid=42)
+        mock_version.assert_called_once_with(report, cid=42)
         assert json.loads(response.content) == {'version': 'v3'}
 
     def test_id_invalide(self, factory):
-        request = factory.get('/ochecklist/version/', data={'report': 'abc'})
+        request = factory.get(
+            f'/ochecklist/{TOKEN}/version/', data={'report': 'abc'},
+        )
         with patch('ochecklist.views.get_object_or_404') as mock_get:
-            response = report_version(request)
+            response = report_version(request, TOKEN)
         assert response.status_code == 400
         assert response.content == b'Invalid report id'
         mock_get.assert_not_called()
 
     def test_rapport_introuvable(self, factory):
-        request = factory.get('/ochecklist/version/', data={'report': '999'})
+        request = factory.get(
+            f'/ochecklist/{TOKEN}/version/', data={'report': '999'},
+        )
         with patch('ochecklist.views.get_object_or_404',
                    side_effect=Http404('not found')):
             with pytest.raises(Http404):
-                report_version(request)
+                report_version(request, TOKEN)
 
     def test_post_refuse(self, factory):
-        request = factory.post('/ochecklist/version/')
-        response = report_version(request)
+        request = factory.post(f'/ochecklist/{TOKEN}/version/')
+        response = report_version(request, TOKEN)
         assert response.status_code == 405
 
     def test_reponse_non_cachee(self, factory):
-        request = factory.get('/ochecklist/version/')
+        request = factory.get(f'/ochecklist/{TOKEN}/version/')
         with patch('ochecklist.views.build_report_version', return_value='v1'):
-            response = report_version(request)
+            response = report_version(request, TOKEN)
         assert 'no-cache' in response['Cache-Control']
         assert 'no-store' in response['Cache-Control']
 
 
-class TestReportListView:
+class TestRaceHomeView:
 
     def test_retourne_200_avec_reports(self, factory):
-        request = factory.get('/ochecklist/')
+        request = factory.get(f'/ochecklist/{TOKEN}/')
         with patch('ochecklist.views.OchecklistReport') as MockReport, \
              patch('ochecklist.views.render') as mock_render:
             r1 = MagicMock(name='r1')
             r2 = MagicMock(name='r2')
-            MockReport.objects.all.return_value = [r1, r2]
+            MockReport.objects.filter.return_value.order_by.return_value = [r1, r2]
             mock_render.return_value = HttpResponse('ok')
 
-            response = report_list(request)
+            response = race_home(request, TOKEN)
             assert response.status_code == 200
             mock_render.assert_called_once()
-            template, context = mock_render.call_args[0][1], mock_render.call_args[0][2]
-            assert template == 'ochecklist/report_list.html'
-            assert context['reports'] == [r1, r2]
+            args = mock_render.call_args[0]
+            assert args[1] == 'ochecklist/race_home.html'
+            assert args[2]['reports'] == [r1, r2]
+            assert args[2]['token'] == TOKEN
 
-    def test_appelle_objects_all(self, factory):
-        request = factory.get('/ochecklist/')
+    def test_filtre_par_cid(self, factory):
+        request = factory.get(f'/ochecklist/{TOKEN}/')
         with patch('ochecklist.views.OchecklistReport') as MockReport, \
              patch('ochecklist.views.render', return_value=HttpResponse('ok')):
-            MockReport.objects.all.return_value = []
-            report_list(request)
-            MockReport.objects.all.assert_called_once()
+            MockReport.objects.filter.return_value.order_by.return_value = []
+            race_home(request, TOKEN)
+            MockReport.objects.filter.assert_any_call(cid=42)
 
     def test_contexte_version(self, factory):
-        request = factory.get('/ochecklist/')
+        request = factory.get(f'/ochecklist/{TOKEN}/')
         with patch('ochecklist.views.OchecklistReport') as MockReport, \
-             patch('ochecklist.views.build_report_version', return_value='v-list'), \
+             patch('ochecklist.views.build_report_version', return_value='v-list') as mock_version, \
              patch('ochecklist.views.render') as mock_render:
-            MockReport.objects.all.return_value = []
+            MockReport.objects.filter.return_value.order_by.return_value = []
             mock_render.return_value = HttpResponse('ok')
-            report_list(request)
+            race_home(request, TOKEN)
             assert mock_render.call_args[0][2]['ochecklist_version'] == 'v-list'
+            mock_version.assert_called_once_with(cid=42)
 
 
 # ─── Tests clear_reports ──────────────────────────────────────────────────────
@@ -1465,42 +1534,69 @@ class TestReportListView:
 class TestClearReportsView:
 
     def test_get_redirige(self, factory):
-        request = factory.get('/ochecklist/clear/')
+        request = factory.get(f'/ochecklist/{TOKEN}/clear/')
         with patch('ochecklist.views.redirect') as mock_redirect:
             mock_redirect.return_value = HttpResponse('redir')
-            response = clear_reports(request)
+            response = clear_reports(request, TOKEN)
             assert response.status_code == 200
 
     def test_post_sans_ids_redirige(self, factory):
-        request = factory.post('/ochecklist/clear/', data={})
+        request = factory.post(f'/ochecklist/{TOKEN}/clear/', data={})
         with patch('ochecklist.views.OchecklistReport') as MockReport, \
              patch('ochecklist.views.redirect') as mock_redirect:
             mock_redirect.return_value = HttpResponse('redir')
-            response = clear_reports(request)
+            response = clear_reports(request, TOKEN)
             assert response.status_code == 200
             MockReport.objects.filter.assert_not_called()
 
     def test_post_avec_ids_supprime(self, factory):
-        request = factory.post('/ochecklist/clear/', data={'report_ids': ['1', '2', '3']})
+        request = factory.post(
+            f'/ochecklist/{TOKEN}/clear/',
+            data={'report_ids': ['1', '2', '3']},
+        )
         with patch('ochecklist.views.OchecklistReport') as MockReport, \
-             patch('ochecklist.views.redirect') as mock_redirect:
+             patch('ochecklist.views.redirect') as mock_redirect, \
+             patch('meosmip.services.delete_updates_for_reports') as mock_delete_updates:
             qs = MockReport.objects.filter.return_value
-            qs.delete.return_value = (3, {'ochecklist.OchecklistReport': 3})
+            qs.values_list.return_value = ['1', '2', '3']
             mock_redirect.return_value = HttpResponse('redir')
-            response = clear_reports(request)
+            response = clear_reports(request, TOKEN)
             assert response.status_code == 200
-            MockReport.objects.filter.assert_called_once_with(id__in=['1', '2', '3'])
+            first_call, second_call = MockReport.objects.filter.call_args_list
+            assert first_call.kwargs == {'id__in': ['1', '2', '3'], 'cid': 42}
+            assert second_call.kwargs == {'id__in': ['1', '2', '3']}
             qs.delete.assert_called_once()
+            mock_delete_updates.assert_called_once_with(42, ['1', '2', '3'])
 
     def test_post_avec_un_seul_id(self, factory):
-        request = factory.post('/ochecklist/clear/', data={'report_ids': '5'})
+        request = factory.post(
+            f'/ochecklist/{TOKEN}/clear/', data={'report_ids': '5'},
+        )
         with patch('ochecklist.views.OchecklistReport') as MockReport, \
-             patch('ochecklist.views.redirect') as mock_redirect:
+             patch('ochecklist.views.redirect') as mock_redirect, \
+             patch('meosmip.services.delete_updates_for_reports'):
             qs = MockReport.objects.filter.return_value
-            qs.delete.return_value = (1, {'ochecklist.OchecklistReport': 1})
+            qs.values_list.return_value = ['5']
             mock_redirect.return_value = HttpResponse('redir')
-            clear_reports(request)
-            MockReport.objects.filter.assert_called_once_with(id__in=['5'])
+            clear_reports(request, TOKEN)
+            assert MockReport.objects.filter.call_args_list[0].kwargs == {
+                'id__in': ['5'], 'cid': 42,
+            }
+
+    def test_rapport_d_une_autre_course_ignore(self, factory):
+        """Un id appartenant à une autre course n'est jamais supprimé."""
+        request = factory.post(
+            f'/ochecklist/{TOKEN}/clear/', data={'report_ids': ['9']},
+        )
+        with patch('ochecklist.views.OchecklistReport') as MockReport, \
+             patch('ochecklist.views.redirect') as mock_redirect, \
+             patch('meosmip.services.delete_updates_for_reports') as mock_delete_updates:
+            qs = MockReport.objects.filter.return_value
+            qs.values_list.return_value = []
+            mock_redirect.return_value = HttpResponse('redir')
+            clear_reports(request, TOKEN)
+            qs.delete.assert_not_called()
+            mock_delete_updates.assert_not_called()
 
 
 # ─── Tests report_detail ──────────────────────────────────────────────────────
@@ -1508,7 +1604,7 @@ class TestClearReportsView:
 class TestReportDetailView:
 
     def _run(self, factory, report, runners, **get_params):
-        request = factory.get(f'/ochecklist/{report.id}/', data=get_params)
+        request = factory.get(f'/ochecklist/{TOKEN}/{report.id}/', data=get_params)
         with patch('ochecklist.views.get_object_or_404', return_value=report), \
              patch('ochecklist.views.render') as mock_render:
             qs_mock = MagicMock()
@@ -1517,14 +1613,14 @@ class TestReportDetailView:
             report.runners.filter.return_value.count.return_value = 0
             report.runners.exclude.return_value.exclude.return_value.count.return_value = 0
             mock_render.return_value = HttpResponse('ok')
-            response = report_detail(request, report_id=report.id)
+            response = report_detail(request, TOKEN, report_id=report.id)
             return response, mock_render.call_args[0][2]
 
     def test_retourne_200_et_contexte(self, factory):
         report = MagicMock(id=1)
         runners = [MagicMock(start_time=datetime.datetime(2024, 10, 12, 12, 0))]
 
-        with patch('ochecklist.views.get_object_or_404', return_value=report), \
+        with patch('ochecklist.views.get_object_or_404', return_value=report) as mock_get, \
              patch('ochecklist.views.build_report_version', return_value='v-report'), \
              patch('ochecklist.views.render') as mock_render:
             qs_mock = MagicMock()
@@ -1533,13 +1629,15 @@ class TestReportDetailView:
             report.runners.filter.return_value.count.return_value = 1
             report.runners.exclude.return_value.exclude.return_value.count.return_value = 0
             mock_render.return_value = HttpResponse('ok')
-            request = factory.get('/ochecklist/1/')
-            response = report_detail(request, report_id=1)
+            request = factory.get(f'/ochecklist/{TOKEN}/1/')
+            response = report_detail(request, TOKEN, report_id=1)
             assert response.status_code == 200
+            mock_get.assert_called_once_with(OchecklistReport, id=1, cid=42)
             ctx = mock_render.call_args[0][2]
             assert ctx['report'] is report
             assert ctx['runners'] == runners
             assert ctx['current_sort'] == ''
+            assert ctx['token'] == TOKEN
             assert 'started_ok_count' in ctx
             assert 'dns_count' in ctx
             assert 'late_start_count' in ctx
@@ -1549,9 +1647,9 @@ class TestReportDetailView:
     def test_404_si_rapport_introuvable(self, factory):
         with patch('ochecklist.views.get_object_or_404',
                    side_effect=Http404('not found')):
-            request = factory.get('/ochecklist/999/')
+            request = factory.get(f'/ochecklist/{TOKEN}/999/')
             with pytest.raises(Http404):
-                report_detail(request, report_id=999)
+                report_detail(request, TOKEN, report_id=999)
 
     def test_tri_par_defaut(self, factory):
         report = MagicMock(id=1)
@@ -1562,8 +1660,8 @@ class TestReportDetailView:
             report.runners.all.return_value.select_related.return_value = qs_mock
             report.runners.filter.return_value.count.return_value = 0
             report.runners.exclude.return_value.exclude.return_value.count.return_value = 0
-            request = factory.get('/ochecklist/1/')
-            report_detail(request, report_id=1)
+            request = factory.get(f'/ochecklist/{TOKEN}/1/')
+            report_detail(request, TOKEN, report_id=1)
             qs_mock.order_by.assert_called_with('start_time', 'name')
 
     def test_tri_status_asc(self, factory):
@@ -1575,8 +1673,8 @@ class TestReportDetailView:
             report.runners.all.return_value.select_related.return_value = qs_mock
             report.runners.filter.return_value.count.return_value = 0
             report.runners.exclude.return_value.exclude.return_value.count.return_value = 0
-            request = factory.get('/ochecklist/1/', data={'sort': 'status'})
-            report_detail(request, report_id=1)
+            request = factory.get(f'/ochecklist/{TOKEN}/1/', data={'sort': 'status'})
+            report_detail(request, TOKEN, report_id=1)
             qs_mock.order_by.assert_called_with('start_status')
 
     def test_tri_status_desc(self, factory):
@@ -1588,8 +1686,8 @@ class TestReportDetailView:
             report.runners.all.return_value.select_related.return_value = qs_mock
             report.runners.filter.return_value.count.return_value = 0
             report.runners.exclude.return_value.exclude.return_value.count.return_value = 0
-            request = factory.get('/ochecklist/1/', data={'sort': '-status'})
-            report_detail(request, report_id=1)
+            request = factory.get(f'/ochecklist/{TOKEN}/1/', data={'sort': '-status'})
+            report_detail(request, TOKEN, report_id=1)
             qs_mock.order_by.assert_called_with('-start_status')
 
     def test_tri_card_asc(self, factory):
@@ -1601,8 +1699,8 @@ class TestReportDetailView:
             report.runners.all.return_value.select_related.return_value = qs_mock
             report.runners.filter.return_value.count.return_value = 0
             report.runners.exclude.return_value.exclude.return_value.count.return_value = 0
-            request = factory.get('/ochecklist/1/', data={'sort': 'card'})
-            report_detail(request, report_id=1)
+            request = factory.get(f'/ochecklist/{TOKEN}/1/', data={'sort': 'card'})
+            report_detail(request, TOKEN, report_id=1)
             qs_mock.order_by.assert_called_with('-new_card')
 
     def test_tri_card_desc(self, factory):
@@ -1614,8 +1712,8 @@ class TestReportDetailView:
             report.runners.all.return_value.select_related.return_value = qs_mock
             report.runners.filter.return_value.count.return_value = 0
             report.runners.exclude.return_value.exclude.return_value.count.return_value = 0
-            request = factory.get('/ochecklist/1/', data={'sort': '-card'})
-            report_detail(request, report_id=1)
+            request = factory.get(f'/ochecklist/{TOKEN}/1/', data={'sort': '-card'})
+            report_detail(request, TOKEN, report_id=1)
             qs_mock.order_by.assert_called_with('new_card')
 
     def test_compteurs_appeles(self, factory):
@@ -1627,8 +1725,8 @@ class TestReportDetailView:
             report.runners.all.return_value.select_related.return_value = qs_mock
             report.runners.filter.return_value.count.return_value = 7
             report.runners.exclude.return_value.exclude.return_value.count.return_value = 2
-            request = factory.get('/ochecklist/1/')
-            report_detail(request, report_id=1)
+            request = factory.get(f'/ochecklist/{TOKEN}/1/')
+            report_detail(request, TOKEN, report_id=1)
             started_filter = report.runners.filter.call_args_list[0]
             assert started_filter.kwargs == {'start_status': 'Started OK'}
             dns_filter = report.runners.filter.call_args_list[1]
@@ -1651,8 +1749,8 @@ class TestReportDetailView:
             report.runners.filter.return_value.count.return_value = 0
             report.runners.exclude.return_value.exclude.return_value.count.return_value = 0
             mock_render.return_value = HttpResponse('ok')
-            request = factory.get('/ochecklist/1/')
-            report_detail(request, report_id=1)
+            request = factory.get(f'/ochecklist/{TOKEN}/1/')
+            report_detail(request, TOKEN, report_id=1)
             assert mock_render.call_args[0][1] == 'ochecklist/report_detail.html'
 
 
@@ -1662,23 +1760,26 @@ class TestRunnerDetailView:
 
     def test_retourne_200(self, factory):
         runner = MagicMock(id=42)
-        with patch('ochecklist.views.get_object_or_404', return_value=runner), \
+        with patch('ochecklist.views.get_object_or_404', return_value=runner) as mock_get, \
              patch('ochecklist.views.build_report_version', return_value='v-runner') as mock_version, \
              patch('ochecklist.views.render') as mock_render:
             mock_render.return_value = HttpResponse('ok')
-            request = factory.get('/ochecklist/runner/42/')
-            response = runner_detail(request, runner_id=42)
+            request = factory.get(f'/ochecklist/{TOKEN}/runner/42/')
+            response = runner_detail(request, TOKEN, runner_id=42)
             assert response.status_code == 200
+            args, kwargs = mock_get.call_args
+            assert kwargs == {'id': 42, 'report__cid': 42}
+            assert args[0].model is ochecklist_views.OchecklistRunner
             assert mock_render.call_args[0][1] == 'ochecklist/runner_detail.html'
-            assert mock_render.call_args[0][2] == {
-                'runner': runner,
-                'ochecklist_version': 'v-runner',
-            }
+            ctx = mock_render.call_args[0][2]
+            assert ctx['runner'] is runner
+            assert ctx['token'] == TOKEN
+            assert ctx['ochecklist_version'] == 'v-runner'
             mock_version.assert_called_once_with(runner.report)
 
     def test_404_si_runner_introuvable(self, factory):
         with patch('ochecklist.views.get_object_or_404',
                    side_effect=Http404('not found')):
-            request = factory.get('/ochecklist/runner/999/')
+            request = factory.get(f'/ochecklist/{TOKEN}/runner/999/')
             with pytest.raises(Http404):
-                runner_detail(request, runner_id=999)
+                runner_detail(request, TOKEN, runner_id=999)

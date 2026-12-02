@@ -26,15 +26,19 @@ from django.urls import reverse
 from django.utils.translation import gettext
 from django.views import View
 
+from meosmip import services as mip_services
+
 from .forms import IofImportForm, RaceCreateForm, RaceEditForm
 from .iof_importer import (
     IofImportError, import_iof_result_list, inspect_iof_result_list,
 )
 from .models import CompetitionConfig, Mopcompetition
 from .services import (
-    create_race, delete_race, regenerate_api_key, regenerate_manage_token,
+    create_race, delete_race, ensure_ochecklist_token, regenerate_api_key,
+    regenerate_manage_token, regenerate_ochecklist_token,
     save_org_logo, delete_org_logo,
 )
+from .utils import absolute_url
 
 logger = logging.getLogger(__name__)
 
@@ -107,26 +111,23 @@ def _race_edit_form(competition, config=None):
     })
 
 
-def _absolute_url(request, path):
-    """URL absolue à afficher à l'organisateur.
-
-    Si ``PUBLIC_SITE_URL`` est défini (settings/env), on l'utilise toujours :
-    l'organisateur voit alors l'URL de production canonique, même quand la
-    page est ouverte en local ou derrière un proxy qui réécrit le Host.
-    Sinon, on déduit l'URL de la requête courante.
-    """
-    base = (getattr(settings, 'PUBLIC_SITE_URL', '') or '').rstrip('/')
-    if base:
-        return f"{base}{path}"
-    return request.build_absolute_uri(path)
-
-
 def _manage_context(request, config, form, competition=None,
                     iof_form=None, iof_report=None, race_mode='meos'):
     if iof_form is None:
         iof_form = IofImportForm()
     if race_mode not in ('meos', 'iof'):
         race_mode = 'meos'
+
+    ensure_ochecklist_token(config)
+    mip_config = mip_services.get_race_config(config.cid)
+
+    if config.api_key:
+        mip_path = reverse(
+            'meosmip:updates_key', kwargs={'api_key': config.api_key},
+        )
+    else:
+        mip_path = reverse('meosmip:updates')
+
     return {
         'config': config,
         'competition': competition,
@@ -134,11 +135,27 @@ def _manage_context(request, config, form, competition=None,
         'iof_form': iof_form,
         'iof_report': iof_report,
         'race_mode': race_mode,
-        'meos_url': _absolute_url(request, reverse('results:mop_update')),
-        'manage_url': _absolute_url(
+        'meos_url': absolute_url(request, reverse('results:mop_update')),
+        'manage_url': absolute_url(
             request,
             reverse('results:race_manage', kwargs={'token': config.manage_token}),
         ),
+        'ochecklist_url': absolute_url(
+            request,
+            reverse(
+                'ochecklist_race_home',
+                kwargs={'token': config.ochecklist_token},
+            ),
+        ),
+        'ochecklist_update_url': absolute_url(
+            request,
+            reverse(
+                'ochecklist_update',
+                kwargs={'token': config.ochecklist_token},
+            ),
+        ),
+        'mip_url': absolute_url(request, mip_path),
+        'relay_dns': mip_config.relay_dns,
     }
 
 
@@ -338,6 +355,28 @@ class RaceManageView(View):
                 'results:race_manage', kwargs={'token': new_token}
             )
             return redirect(f"{new_url}?ok=link{_race_mode_query(mode)}")
+
+        if action == 'regenerate_ochecklist':
+            # La page et l'URL d'envoi O'checklist meurent immédiatement.
+            mode = _race_mode(request.POST)
+            regenerate_ochecklist_token(config)
+            return redirect(
+                f"{request.path}?ok=ochecklist{_race_mode_query(mode)}"
+            )
+
+        if action == 'toggle_dns':
+            mode = _race_mode(request.POST)
+            enabled = request.POST.get('relay_dns') == '1'
+            mip_services.set_relay_dns(config.cid, enabled)
+            try:
+                from meosmip.relay import on_relay_dns_toggled
+                on_relay_dns_toggled(config.cid, enabled)
+            except Exception:
+                logger.exception(
+                    "race_manage: relais DNS MIP en échec pour cid=%s",
+                    config.cid,
+                )
+            return redirect(f"{request.path}?ok=dns{_race_mode_query(mode)}")
 
         if action == 'delete':
             # Suppression totale : le lien privé meurt avec la course →

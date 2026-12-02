@@ -12,7 +12,7 @@ pytest
 # Run specific test file
 pytest results/tests/test_views.py -v
 
-# Apply Django migrations (ochecklist tables + results tables managed by Django)
+# Apply Django migrations (ochecklist + meosmip tables + results tables managed by Django)
 python manage.py migrate
 
 # Serve static files (prod)
@@ -42,14 +42,19 @@ python manage.py compilemessages                  # *.mo ignored by git — requ
 
 ## Architecture
 
-- **Two Django apps** inside `MeOSDjango/` project:
+- **Three Django apps** inside `MeOSDjango/` project:
   - **`results/`** — MeOS live results (main app)
   - **`ochecklist/`** — O'checklist Android app YAML report receiver
-- **`results/`** — MeOS tables `mop*` are NOT managed by Django (models use `managed=False`). MeOS creates and manages them directly (tables can also be created with `setup_db`). Django manages only `MeosTutorial` and `CompetitionConfig` (`db_table = results_competitionconfig`), with migrations `0001`→`0009` (some migrations are historical leftovers of former `mop*` models; `0008` ne met à jour que l’état Django pour les clés primaires composites, aucun SQL ; `0009` ajoute `CompetitionConfig.score_race` pour les courses au score).
-- **`ochecklist/`** — Tables ARE managed by Django (`managed=True`), with standard `0001_initial.py` and `0002` (adds `OchecklistRunner.start_type`, `OchecklistChangeLog.ticked_off`).
+  - **`meosmip/`** — serveur MIP interrogé par MeOS (relais des puces et DNS)
+- **`results/`** — MeOS tables `mop*` are NOT managed by Django (models use `managed=False`). MeOS creates and manages them directly (tables can also be created with `setup_db`). Django manages only `MeosTutorial` and `CompetitionConfig` (`db_table = results_competitionconfig`), with migrations `0001`→`0010` (some migrations are historical leftovers of former `mop*` models; `0008` ne met à jour que l’état Django pour les clés primaires composites, aucun SQL ; `0009` ajoute `CompetitionConfig.score_race` pour les courses au score ; `0010` ajoute `CompetitionConfig.ochecklist_token`, secret de la page et de l’URL d’envoi O'checklist propres à chaque course).
+- **`ochecklist/`** — Tables ARE managed by Django (`managed=True`), with standard `0001_initial.py`, `0002` (adds `OchecklistRunner.start_type`, `OchecklistChangeLog.ticked_off`) and `0003` (adds `OchecklistReport.cid`).
+- **`meosmip/`** — Tables ARE managed by Django (`managed=True`), migration `0001` : `MipRaceConfig` (`cid` → `relay_dns`, opt-in par course) et `MipUpdate` (file d’attente des puces/statuts lue par MeOS).
 - **MOP endpoint**: `POST /mop/update/` (XML, from MeOS) — app `results/`
+- **MIP endpoint**: `GET /mip/<api_key>/` (URL secrète, aucun mot de passe) **ou** `GET /mip/` (en-têtes `Pwd`/`Competition` : clé API de la course ou `MOP_PASSWORD` global + numéro de course) — app `meosmip/` ; répond un document `MIPData` avec les mises à jour postérieures au curseur `lastid` (en-tête `lastid` ou paramètre `?lastid=`), une `<entry>` par concurrent regroupant `<card>` et/ou `<status>`
 - **Health endpoint**: `GET /health/` ou `GET /health` (mêmes deux notations que `mop/update`, sans 301 `APPEND_SLASH`) — `results.health_check`, nom `results:health_check` ; `SELECT 1` sur la DB, répond `200 {"status": "ok", "db": "ok"}` ou `503 {"status": "error", "db": "error"}`
-- **O'checklist endpoint**: `POST /ochecklist/update/` **ou** `POST /ochecklist/update` (YAML v1.5/v1.6, from O'checklist Android app) — app `ochecklist/`
+- **O'checklist endpoint**: `POST /ochecklist/update/<token>` **ou** `POST /ochecklist/update/<token>/` (YAML v1.5/v1.6, from O'checklist Android app) — app `ochecklist/`
+  - Le jeton est propre à la course (`CompetitionConfig.ochecklist_token`) : il associe le rapport à un `cid`. La page de suivi est `/ochecklist/<token>/` (détail `/ochecklist/<token>/<id>/`, coureur `/ochecklist/<token>/runner/<id>/`). L’ancienne page générique `/ochecklist/` et l’ancienne URL `/ochecklist/update/` n’existent plus ; le jeton est généré à la première ouverture de `/gestion-course/<token>/` (`ensure_ochecklist_token`) et régénérable depuis cette page.
+  - Les rapports orphelins (`cid=NULL`, antérieurs à la migration `0003`) restent visibles uniquement dans l’admin Django.
   - Accepts the app's full and incremental reports: `Runner.StartType` (`Fixed`/`Free`), `ChangeLog.TickedOff`, `DNS`, `LateStart`, `NewCard`, `Comment`, `NewRunner`
   - Upserts runners by IOF id, then bib, then name; a partial report never deletes absent runners
   - Supports `Content-Encoding: gzip` decompression
@@ -57,7 +62,8 @@ python manage.py compilemessages                  # *.mo ignored by git — requ
   - Optional auth via custom header (`OCHECKLIST_HEADER_KEY` / `OCHECKLIST_HEADER_VALUE`)
   - Malformed bodies (invalid UTF-8/YAML, `Data` not a list, missing `Name`/`StartStatus`/`Created`, unknown status) return `400` instead of `500`
   - `DATA_UPLOAD_MAX_MEMORY_SIZE` is raised to 10 MB for full large-event reports; gzip output is capped at 10 MB (`413` beyond)
-  - Les pages `/ochecklist/` et `/ochecklist/<id>/` se rafraîchissent automatiquement : `GET /ochecklist/version/` (nom `ochecklist_version`) renvoie `{"version": "..."}`, avec `?report=<id>` pour limiter l'empreinte à un rapport. `COUtils.initAutoRefresh` (`site.js`) interroge l'endpoint toutes les 5 s et recharge la page dès que l'empreinte change ; le polling est suspendu quand l'onglet est caché et aucun rechargement n'a lieu pendant une sélection de rapports à supprimer. Aucune migration.
+  - Les pages `/ochecklist/<token>/` et `/ochecklist/<token>/<report_id>/` se rafraîchissent automatiquement : `GET /ochecklist/<token>/version/` (nom `ochecklist_version`) renvoie `{"version": "..."}`, avec `?report=<id>` pour limiter l'empreinte à un rapport. `COUtils.initAutoRefresh` (`site.js`) interroge l'endpoint toutes les 5 s et recharge la page dès que l'empreinte change ; le polling est suspendu quand l'onglet est caché et aucun rechargement n'a lieu pendant une sélection de rapports à supprimer.
+- **Relais O'checklist → MeOS (MIP)** : après chaque rapport (complet ou incrémental), `meosmip/relay.py` rapproche chaque coureur du rapport d’un concurrent `mopCompetitor` — ID IOF numérique (avec garde-fou sur le nom), puis dossard, puis ancienne puce, puis nom exact normalisé ; seul un candidat unique est retenu (ambiguïté = ignoré). Les changements de puce (`NewCard`) sont toujours mis en file ; les statuts DNS ne le sont que si `MipRaceConfig.relay_dns` est activé pour la course (`<status>NS</status>` pour poser un DNS, `OK` pour l’effacer dès que le coureur prend le départ). Le relais est idempotent : il compare à l’état courant de MeOS et annule les mises à jour en attente devenues obsolètes. `MipUpdate` sert d’outbox ; `GET /mip/…` regroupe les lignes restantes par concurrent et renvoie le curseur `lastid` (le client peut rejouer une réponse perdue, la vue filtre les changements déjà appliqués).
 - **IOF import**: `results/iof_importer.py` converts an IOF Data Standard v3 `ResultList` into an in-memory MOP `MOPComplete` document, then calls `process_mop_xml` — same transaction, frozen check, full replacement and `livelox`/`logo` preservation as MeOS. Entry points: « Fichier IOF XML » panel of the private management page `/gestion-course/<token>/?mode=iof` (`RaceManageView`, embedded form), dedicated page `/gestion-course/<token>/importer-iof/` (`RaceImportIofView`, kept for bookmarks/no-JS, same `_iof_import_panel.html` partial) and command `python manage.py import_iof`. Supports individual and relay results; `Complete`/`Snapshot` only (`Delta` rejected); one race per import; site metadata preserved unless `--use-event-metadata`/the form checkbox is used. No schema change or migration.
 - **i18n**: French is the source language; catalogs for `en`/`de`/`sv` live in `locale/<lang>/LC_MESSAGES/django.po` (`LOCALE_PATHS`). **No `i18n_patterns`** — URLs are identical in every language (MeOS links, `/gestion-course/<token>/`, APIs, CSV). Language is carried by the `co_lang` cookie (`LocaleMiddleware` + built-in `set_language` view on `/i18n/setlang/`), chosen via the SVG flag selector in `base.html` (browser `Accept-Language` on first visit). Shared JS strings are injected from templates (`COUtils.setStrings`, `LiveResults.init({ strings })`); `pgettext('mopstatus', …)` avoids collisions with Django's core catalogs (e.g. `PM` → « Après-midi »). CSV headers, MOP protocol responses and DB content stay French on purpose.
 - **Django admin** — habillé de la charte du site (« skin », structure admin conservée) :
@@ -70,7 +76,7 @@ python manage.py compilemessages                  # *.mo ignored by git — requ
 
 - Python tests run **without a database** — DB is fully mocked via `unittest.mock` (see `results/tests/conftest.py`)
 - Tests are **environment-independent**: `results/tests/conftest.py` neutralizes the prod-only settings coming from the server `.env` (`SECURE_SSL_REDIRECT` active under `DEBUG=0`, `PUBLIC_SITE_URL`) — without it, every `client.*` test fails **only on the server** (301 to `https://testserver/…`, empty body, no `co_lang` cookie) and absolute-URL assertions miss `http://testserver/…`. Reproduce server conditions with `DEBUG=0 PUBLIC_SITE_URL=… ALLOWED_HOSTS=… pytest`
-- `pytest.ini` adds `--cov=results --cov=ochecklist` (coverage)
+- `pytest.ini` adds `--cov=results --cov=ochecklist --cov=meosmip` (coverage)
 - `results/tests/test_i18n.py` — language selector, `set_language` cookie, URL invariance; tests asserting *translated* content skip themselves when `compilemessages` has not been run (`locale/*/LC_MESSAGES/django.mo` is gitignored)
 - JavaScript unit tests for `site.js` (COUtils): `npx jest results/tests/test_site_js.test.js` (or `npm run test:js`) — run **from the repo root**; jest + jest-environment-jsdom are devDependencies of the root `package.json` (`testEnvironment: "jsdom"`), `node_modules/` is gitignored (`npm install` once after cloning)
 
@@ -112,7 +118,7 @@ MeOSDjango/
 │   ├── settings.py                    # Paramètres principaux (versionnés, DEBUG/ALLOWED_HOSTS via env)
 │   ├── dev_settings.py                # Valeurs réelles (DB, clés) — gitignoré, importé par settings.py
 │   ├── dev_settings.example.py        # Gabarit versionné à copier-remplir
-│   ├── urls.py                        # Routage principal (inclut results/ + ochecklist/)
+│   ├── urls.py                        # Routage principal (inclut results/ + ochecklist/ + meosmip/)
 │   ├── asgi.py
 │   └── wsgi.py
 │
@@ -120,6 +126,7 @@ MeOSDjango/
 │   ├── models.py                      # Mop* (managed=False, PK composites) + CompetitionConfig,
 │   │                                  # MeosTutorial (managed=True)
 │   ├── services.py                    # Business logic (no HTTP)
+│   ├── utils.py                       # Secrets de course + URL absolues (PUBLIC_SITE_URL)
 │   ├── views.py                       # Django views
 │   ├── mop_views.py                   # MOP XML endpoint
 │   ├── mop_receiver.py                # XML parser
@@ -143,7 +150,7 @@ MeOSDjango/
 │   │                                  # admin-theme.js, results-splits.js…), images, fonts
 │   ├── templates/results/             # Django templates (dont race_import_iof.html)
 │   ├── templates/admin/results/       # Surcharge change_form CompetitionConfig (bouton MOP)
-│   ├── migrations/                    # 0001–0009 (mop* historiques + modèles Django-managed)
+│   ├── migrations/                    # 0001–0010 (mop* historiques + modèles Django-managed)
 │   └── tests/                         # Suite pytest (DB mockée) + test_site_js.test.js (jest)
 │       ├── conftest.py
 │       ├── test_iof_importer.py
@@ -152,23 +159,37 @@ MeOSDjango/
 │
 ├── ochecklist/                        # App Django — Rapports de départ O'checklist
 │   ├── models.py                      # OchecklistReport, OchecklistRunner,
-│   │                                  # OchecklistChangeLog (managed=True)
-│   ├── views.py                       # ochecklist_update (POST), report_list,
-│   │                                  # report_detail, runner_detail, clear_reports
-│   ├── urls.py                        # /ochecklist/update[/], /ochecklist/, etc.
+│   │                                  # OchecklistChangeLog (managed=True) ; cid sur le rapport
+│   ├── views.py                       # ochecklist_update (POST, jeton), race_home,
+│   │                                  # report_detail, runner_detail, report_version, clear_reports
+│   ├── urls.py                        # /ochecklist/update/<token>[/], /ochecklist/<token>/…
 │   ├── admin.py                       # Admin Django (3 modèles)
 │   ├── apps.py
 │   ├── migrations/
 │   │   ├── __init__.py
 │   │   ├── 0001_initial.py            # Schéma initial des tables
-│   │   └── 0002_...py                 # start_type + ticked_off (YAML v1.6)
+│   │   ├── 0002_...py                 # start_type + ticked_off (YAML v1.6)
+│   │   └── 0003_...py                 # cid (rapports rattachés à une course)
 │   ├── tests/                         # test_admin, test_helpers, test_models,
 │   │                                  # test_urls, test_views
 │   └── templates/ochecklist/
 │       ├── base.html                  # Template de base
-│       ├── report_list.html           # Liste des rapports
+│       ├── race_home.html             # Suivi des rapports d'une course + URL d'envoi
 │       ├── report_detail.html         # Détail rapport (runners, statuts)
 │       └── runner_detail.html         # Détail coureur
+│
+├── meosmip/                           # App Django — Serveur MIP (MeOS tire puces/DNS)
+│   ├── models.py                      # MipRaceConfig (relay_dns), MipUpdate (outbox)
+│   ├── services.py                    # Config course, curseur lastid, purge
+│   ├── relay.py                       # Rapport O'checklist → file MIP (matching idempotent)
+│   ├── utils.py                       # XML MIPData + normalisation nom/puce/dossard
+│   ├── views.py                       # GET /mip/[/<api_key>/], auth Pwd/Competition
+│   ├── urls.py
+│   ├── admin.py
+│   ├── apps.py
+│   ├── migrations/0001_initial.py     # Tables MIP (managed=True)
+│   └── tests/                         # test_views, test_relay, test_services,
+│                                      # test_utils, test_urls, test_admin
 │
 ├── docs/                              # Exemples MOP (example0001.xml, protocole /mip/)
 ├── pytest.ini                         # Configuration pytest (dont --cov)
