@@ -18,7 +18,8 @@ from .forms import validate_org_logo
 from .models import CompetitionConfig, MeosTutorial, Mopcompetition
 from .services import (
     delete_org_logo, ensure_manage_token, ensure_ochecklist_credentials,
-    regenerate_api_key, regenerate_ochecklist_credentials, save_org_logo,
+    regenerate_api_key, regenerate_manage_token,
+    regenerate_ochecklist_credentials, save_org_logo,
 )
 from .utils import absolute_url, generate_ochecklist_code, generate_race_secret
 
@@ -60,13 +61,6 @@ class CompetitionConfigAdminForm(forms.ModelForm):
         validators=[validate_org_logo],
         help_text=gettext_lazy("SVG, PNG ou JPEG — 2 Mo maximum."),
     )
-    mip_relay_dns = forms.BooleanField(
-        label=gettext_lazy("relayer les DNS"),
-        required=False,
-        help_text=gettext_lazy(
-            "Relayer les statuts DNS de l'atelier de départ vers MeOS"
-        ),
-    )
 
     class Meta:
         model = CompetitionConfig
@@ -75,15 +69,11 @@ class CompetitionConfigAdminForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._competition = None
-        self._mip_relay_dns = False
         cid = getattr(self.instance, 'cid', None)
         if cid is not None:
             self._competition = (
                 Mopcompetition.objects.filter(cid=cid, id=1).first()
             )
-            mip_config = mip_services.get_race_config(cid)
-            self._mip_relay_dns = bool(mip_config.relay_dns)
-            self.initial.setdefault('mip_relay_dns', self._mip_relay_dns)
         if self._competition is not None:
             self.initial.setdefault(
                 'homepage', self._competition.homepage or '',
@@ -139,32 +129,6 @@ class CompetitionConfigAdminForm(forms.ModelForm):
         if 'logo' in changes and old_logo:
             delete_org_logo(old_logo)
 
-    def save_mip_config(self):
-        """Reporte le relais DNS du formulaire sur ``MipRaceConfig``.
-
-        Le formulaire inline du changelist ne porte pas ce champ : on ne
-        touche à la configuration MIP que lorsqu'il est réellement présent.
-        """
-        cleaned = getattr(self, 'cleaned_data', None)
-        if not cleaned or 'mip_relay_dns' not in cleaned:
-            return
-        cid = getattr(self.instance, 'cid', None)
-        if cid is None:
-            return
-
-        enabled = bool(cleaned['mip_relay_dns'])
-        if enabled == self._mip_relay_dns:
-            return
-
-        mip_services.set_relay_dns(cid, enabled)
-        try:
-            from meosmip.relay import on_relay_dns_toggled
-            on_relay_dns_toggled(cid, enabled)
-        except Exception:
-            logger.exception(
-                "admin: relais DNS MIP en échec pour cid=%s", cid,
-            )
-
 
 def _competition_name(cid):
     with connection.cursor() as cur:
@@ -196,7 +160,7 @@ class CompetitionConfigAdmin(admin.ModelAdmin):
         (gettext_lazy("Accès MeOS"), {
             'fields': (
                 'api_key', 'manage_token', 'ochecklist_token',
-                'ochecklist_code', 'mip_relay_dns', 'created_at',
+                'ochecklist_code', 'created_at',
             ),
         }),
     )
@@ -207,21 +171,14 @@ class CompetitionConfigAdmin(admin.ModelAdmin):
         if not change:
             self._generate_missing_credentials(obj)
         super().save_model(request, obj, form, change)
+        if not change and getattr(obj, 'cid', None) is not None:
+            mip_services.ensure_race_config(obj.cid)
         # Le formulaire porte livelox/logo, absents du modèle CompetitionConfig.
         # Le formulaire inline du changelist (list_editable) est généré par
         # Django : il ne porte pas ces champs et donc pas cette méthode.
         save_race_info = getattr(form, 'save_competition_fields', None)
         if save_race_info is not None:
             save_race_info()
-        save_mip = getattr(form, 'save_mip_config', None)
-        if save_mip is not None:
-            try:
-                save_mip()
-            except Exception:
-                logger.exception(
-                    "admin: configuration MIP non enregistrée pour cid=%s",
-                    getattr(obj, 'cid', '?'),
-                )
 
     @staticmethod
     def _generate_missing_credentials(obj):
@@ -319,6 +276,7 @@ class CompetitionConfigAdmin(admin.ModelAdmin):
         count = 0
         for config in queryset:
             regenerate_ochecklist_credentials(config)
+            mip_services.ensure_race_config(config.cid)
             count += 1
         self.message_user(
             request,
@@ -366,18 +324,28 @@ class CompetitionConfigAdmin(admin.ModelAdmin):
             )
         else:
             mip_path = reverse('meosmip:updates')
+        mip_config = MipRaceConfig.objects.filter(cid=cid).first()
+        if mip_config is not None:
+            mip_config_admin_url = reverse(
+                'admin:meosmip_mipraceconfig_change', args=[cid],
+            )
+        else:
+            # La ligne n'existe pas encore : ouvrir directement le formulaire
+            # de création prérempli plutôt qu'une liste vide.
+            mip_config_admin_url = (
+                reverse('admin:meosmip_mipraceconfig_add')
+                + f'?cid={cid}'
+            )
         return {
             'show_mip_panel': True,
             'mip_url': absolute_url(request, mip_path),
             'mip_has_key': bool(getattr(obj, 'api_key', None)),
-            'mip_config': MipRaceConfig.objects.filter(cid=cid).first(),
+            'mip_config': mip_config,
+            'mip_relay_dns': bool(mip_config.relay_dns) if mip_config else False,
             'mip_pending_count': MipUpdate.objects.filter(
                 cid=cid, delivered_at__isnull=True,
             ).count(),
-            'mip_config_admin_url': (
-                reverse('admin:meosmip_mipraceconfig_changelist')
-                + f'?q={cid}'
-            ),
+            'mip_config_admin_url': mip_config_admin_url,
             'mip_updates_admin_url': (
                 reverse('admin:meosmip_mipupdate_changelist')
                 + f'?cid__exact={cid}'
@@ -449,8 +417,25 @@ class CompetitionConfigAdmin(admin.ModelAdmin):
                         args=[obj.pk],
                     )
                 )
+            if '_regenerate_manage_token' in request.POST:
+                regenerate_manage_token(obj)
+                self.message_user(
+                    request,
+                    gettext(
+                        "Lien de gestion régénéré pour cid=%(cid)s — "
+                        "l'ancien lien ne fonctionne plus."
+                    ) % {"cid": obj.cid},
+                    level=messages.WARNING,
+                )
+                return HttpResponseRedirect(
+                    reverse(
+                        'admin:results_competitionconfig_change',
+                        args=[obj.pk],
+                    )
+                )
             if '_generate_ochecklist' in request.POST:
                 ensure_ochecklist_credentials(obj)
+                mip_services.ensure_race_config(obj.cid)
                 self.message_user(
                     request,
                     gettext("Accès O'checklist générés pour cid=%(cid)s.")
@@ -465,6 +450,7 @@ class CompetitionConfigAdmin(admin.ModelAdmin):
                 )
             if '_regenerate_ochecklist' in request.POST:
                 regenerate_ochecklist_credentials(obj)
+                mip_services.ensure_race_config(obj.cid)
                 self.message_user(
                     request,
                     gettext(
@@ -472,6 +458,34 @@ class CompetitionConfigAdmin(admin.ModelAdmin):
                         "mettez à jour l'application Android."
                     ) % {"cid": obj.cid},
                     level=messages.WARNING,
+                )
+                return HttpResponseRedirect(
+                    reverse(
+                        'admin:results_competitionconfig_change',
+                        args=[obj.pk],
+                    )
+                )
+            if '_toggle_relay_dns' in request.POST:
+                enabled = request.POST.get('_toggle_relay_dns') == '1'
+                mip_services.set_relay_dns(obj.cid, enabled)
+                try:
+                    from meosmip.relay import on_relay_dns_toggled
+                    on_relay_dns_toggled(obj.cid, enabled)
+                except Exception:
+                    logger.exception(
+                        "admin: relais DNS MIP en échec pour cid=%s", obj.cid,
+                    )
+                self.message_user(
+                    request,
+                    gettext("Relais DNS %(state)s pour cid=%(cid)s.")
+                    % {
+                        "state": (
+                            gettext("activé") if enabled
+                            else gettext("désactivé")
+                        ),
+                        "cid": obj.cid,
+                    },
+                    level=messages.SUCCESS if enabled else messages.WARNING,
                 )
                 return HttpResponseRedirect(
                     reverse(

@@ -32,6 +32,19 @@ def set_relay_dns(cid, enabled):
     return config
 
 
+def ensure_race_config(cid):
+    """Crée la configuration MIP d'une course si elle n'existe pas.
+
+    Appelé lorsqu'une course reçoit ses accès O'checklist : la fiche admin
+    peut alors ouvrir directement la configuration MIP au lieu d'une liste
+    vide. Le relais DNS reste désactivé par défaut.
+    """
+    config, created = MipRaceConfig.objects.get_or_create(cid=cid)
+    if created:
+        logger.info("ensure_race_config: configuration MIP créée pour cid=%s", cid)
+    return config
+
+
 def pending_updates(cid, lastid, limit=500):
     """Mises à jour postérieures au curseur ``lastid``.
 

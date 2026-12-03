@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 08:38+0100\n"
+"POT-Creation-Date: 2026-12-03 09:02+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -26,11 +26,11 @@ msgstr "MIP-Weiterleitung MeOS"
 msgid "compétition"
 msgstr "Wettbewerb"
 
-#: meosmip/models.py:19 results/admin.py:62
+#: meosmip/models.py:19
 msgid "relayer les DNS"
 msgstr "DNS weiterleiten"
 
-#: meosmip/models.py:21 results/admin.py:65
+#: meosmip/models.py:21
 msgid "Relayer les statuts DNS de l'atelier de départ vers MeOS"
 msgstr "DNS-Status aus dem Startbereich an MeOS weiterleiten"
 
@@ -122,7 +122,7 @@ msgid "Rapport de l'atelier de départ"
 msgstr "Bericht aus dem Startbereich"
 
 #: ochecklist/templates/ochecklist/race_home.html:7
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:31
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:32
 #: results/templates/results/race_manage.html:251
 msgid "URL d'envoi O'checklist"
 msgstr "O'checklist-Upload-URL"
@@ -388,66 +388,66 @@ msgid_plural "%(n)s rapports supprimés."
 msgstr[0] "%(n)s Bericht gelöscht."
 msgstr[1] "%(n)s Berichte gelöscht."
 
-#: results/admin.py:44 results/forms.py:86
+#: results/admin.py:47 results/forms.py:86
 #: results/templates/results/race_create.html:91
 #: results/templates/results/race_manage.html:375
 msgid "Site web de l'organisateur"
 msgstr "Website des Veranstalters"
 
-#: results/admin.py:56 results/forms.py:122 results/forms.py:132
+#: results/admin.py:59 results/forms.py:122 results/forms.py:132
 #: results/templates/results/race_create.html:134
 #: results/templates/results/race_manage.html:416
 msgid "Logo de l'organisateur"
 msgstr "Logo des Veranstalters"
 
-#: results/admin.py:59 results/templates/results/race_create.html:146
+#: results/admin.py:62 results/templates/results/race_create.html:146
 #: results/templates/results/race_manage.html:447
 msgid "SVG, PNG ou JPEG — 2 Mo maximum."
 msgstr "SVG, PNG oder JPEG — maximal 2 MB."
 
-#: results/admin.py:104
+#: results/admin.py:96
 msgid "Logo actuel :"
 msgstr "Aktuelles Logo:"
 
-#: results/admin.py:190 results/templates/results/race_create.html:32
+#: results/admin.py:156 results/templates/results/race_create.html:32
 msgid "Informations de la course"
 msgstr "Angaben zum Wettkampf"
 
-#: results/admin.py:194
+#: results/admin.py:160
 msgid "Accès MeOS"
 msgstr "MeOS-Zugang"
 
-#: results/admin.py:256 results/templates/results/race_manage.html:181
+#: results/admin.py:215 results/templates/results/race_manage.html:181
 msgid "Compétition"
 msgstr "Wettbewerbsnummer"
 
-#: results/admin.py:263 results/forms.py:81 results/models.py:67
+#: results/admin.py:222 results/forms.py:81 results/models.py:67
 #: results/templates/results/competition_list.html:53
 msgid "Date"
 msgstr "Datum"
 
-#: results/admin.py:285
+#: results/admin.py:244
 #, python-format
 msgid ""
 "%(n)s lien(s) de gestion révoqué(s) — les clés API MeOS restent actives."
 msgstr ""
 "%(n)s Verwaltungslink(s) widerrufen — die MeOS-API-Schlüssel bleiben aktiv."
 
-#: results/admin.py:293
+#: results/admin.py:252
 msgid "Révoquer les liens de gestion privés"
 msgstr "Private Verwaltungslinks widerrufen"
 
-#: results/admin.py:305
+#: results/admin.py:264
 #, python-format
 msgid "%(n)s clé(s) API régénérée(s) — mettez à jour l'URL MIP dans MeOS."
 msgstr ""
 "%(n)s API-Schlüssel regeneriert — aktualisieren Sie die MIP-URL in MeOS."
 
-#: results/admin.py:312
+#: results/admin.py:271
 msgid "Régénérer les clés API MIP"
 msgstr "MIP-API-Schlüssel neu erzeugen"
 
-#: results/admin.py:324
+#: results/admin.py:284
 #, python-format
 msgid ""
 "%(n)s accès O'checklist régénéré(s) — mettez à jour l'application Android."
@@ -455,39 +455,43 @@ msgstr ""
 "%(n)s O'checklist-Zugang/Zugänge regeneriert — aktualisieren Sie die Android-"
 "App."
 
-#: results/admin.py:331
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:82
+#: results/admin.py:291
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:94
 msgid "Régénérer les accès O'checklist"
 msgstr "O'checklist-Zugänge neu erzeugen"
 
-#: results/admin.py:342
+#: results/admin.py:302
 #, python-format
 msgid "%(n)s configuration(s) MIP supprimée(s) (relais DNS et file d'attente)."
 msgstr "%(n)s MIP-Konfiguration(en) gelöscht (DNS-Relais und Warteschlange)."
 
-#: results/admin.py:349
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:91
+#: results/admin.py:309
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:112
 msgid "Supprimer la configuration MIP"
 msgstr "MIP-Konfiguration löschen"
 
-#: results/admin.py:424
+#: results/admin.py:395
 #, python-format
 msgid "Clé API régénérée pour cid=%(cid)s — mettez à jour l'URL MIP dans MeOS."
 msgstr ""
 "API-Schlüssel für cid=%(cid)s neu erzeugt — aktualisieren Sie die MIP-URL in "
 "MeOS."
 
-#: results/admin.py:439
+#: results/admin.py:410
 #, python-format
 msgid "Lien de gestion généré pour cid=%(cid)s."
 msgstr "Verwaltungslink für cid=%(cid)s erzeugt."
 
-#: results/admin.py:453
+#: results/admin.py:425
+msgid "Lien de gestion régénéré pour cid=%(cid)s — l'ancien lien ne fonctionne plus."
+msgstr "Verwaltungslink für cid=%(cid)s neu erzeugt — der alte Link funktioniert nicht mehr."
+
+#: results/admin.py:441
 #, python-format
 msgid "Accès O'checklist générés pour cid=%(cid)s."
 msgstr "O'checklist-Zugänge für cid=%(cid)s erzeugt."
 
-#: results/admin.py:468
+#: results/admin.py:457
 #, python-format
 msgid ""
 "Accès O'checklist régénérés pour cid=%(cid)s — mettez à jour l'application "
@@ -496,23 +500,36 @@ msgstr ""
 "O'checklist-Zugänge für cid=%(cid)s neu erzeugt — aktualisieren Sie die "
 "Android-App."
 
+#: results/admin.py:480
+#, python-format
+msgid "Relais DNS %(state)s pour cid=%(cid)s."
+msgstr "DNS-Relais %(state)s für cid=%(cid)s."
+
+#: results/admin.py:483
+msgid "activé"
+msgstr "aktiviert"
+
 #: results/admin.py:484
+msgid "désactivé"
+msgstr "deaktiviert"
+
+#: results/admin.py:501
 #, python-format
 msgid ""
 "Configuration MIP supprimée pour cid=%(cid)s (relais DNS et file d'attente)."
 msgstr ""
 "MIP-Konfiguration für cid=%(cid)s gelöscht (DNS-Relais und Warteschlange)."
 
-#: results/admin.py:505
+#: results/admin.py:522
 #, python-format
 msgid "Compétition supprimée pour cid=%(cid)s (%(name)s)."
 msgstr "Wettbewerb mit cid=%(cid)s (%(name)s) gelöscht."
 
-#: results/admin.py:524
+#: results/admin.py:541
 msgid "Logo de l'organisateur supprimé."
 msgstr "Organisator-Logo gelöscht."
 
-#: results/admin.py:530
+#: results/admin.py:547
 msgid "Aucun logo à supprimer."
 msgstr "Kein Logo zum Löschen vorhanden."
 
@@ -1436,7 +1453,7 @@ msgstr "Ungültiges Formular. Bitte die Eingaben prüfen."
 msgid "Conflit à la création. Réessayez une nouvelle fois."
 msgstr "Konflikt beim Erstellen. Bitte erneut versuchen."
 
-#: results/race_views.py:391
+#: results/race_views.py:392
 #, python-format
 msgid ""
 "Course « %(name)s » supprimée : résultats, clé API et lien de gestion "
@@ -1570,10 +1587,14 @@ msgstr ""
 "es in wenigen Augenblicken erneut."
 
 #: results/templates/admin/results/competitionconfig/_mip_panel.html:3
+msgid "Régénérer le lien de gestion ? L'ancien lien ne fonctionnera plus."
+msgstr "Verwaltungslink neu generieren? Der alte Link funktioniert dann nicht mehr."
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:4
 msgid "Régénérer la clé API ? L'ancienne URL MIP ne fonctionnera plus."
 msgstr "API-Schlüssel neu erzeugen? Die alte MIP-URL funktioniert nicht mehr."
 
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:4
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:5
 msgid ""
 "Régénérer les accès O'checklist ? L'ancienne page et l'ancienne URL d'envoi "
 "ne fonctionneront plus."
@@ -1581,7 +1602,7 @@ msgstr ""
 "O'checklist-Zugänge neu erzeugen? Die alte Seite und die alte Upload-URL "
 "funktionieren nicht mehr."
 
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:5
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:6
 msgid ""
 "Supprimer la configuration MIP de cette course ? Le relais DNS et la file "
 "d'attente seront effacés."
@@ -1589,79 +1610,98 @@ msgstr ""
 "MIP-Konfiguration dieses Wettbewerbs löschen? DNS-Relais und Warteschlange "
 "werden gelöscht."
 
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:8
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:9
 msgid "MIP et O'checklist"
 msgstr "MIP und O'checklist"
 
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:11
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:12
 msgid "Lien de gestion"
 msgstr "Verwaltungslink"
 
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:16
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:26
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:36
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:17
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:27
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:37
 msgid "Non généré"
 msgstr "Nicht erzeugt"
 
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:21
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:22
 msgid "Page de suivi O'checklist"
 msgstr "O'checklist-Verfolgungsseite"
 
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:41
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:42
 #: results/templates/results/race_manage.html:267
 msgid "URL du serveur MIP"
 msgstr "MIP-Server-URL"
 
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:45
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:46
 msgid "URL générique : MeOS doit envoyer les en-têtes Pwd/Competition."
 msgstr "Generische URL: MeOS muss die Header Pwd/Competition senden."
 
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:50
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:51
 msgid "Configuration MIP"
 msgstr "MIP-Konfiguration"
 
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:53
-msgid "Personnalisée"
-msgstr "Angepasst"
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:54
+msgid "Configurée"
+msgstr "Konfiguriert"
 
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:55
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:56
 msgid "Par défaut"
 msgstr "Standard"
 
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:57
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:60
 msgid "Ouvrir dans l'admin"
 msgstr "Im Admin öffnen"
 
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:61
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:62
+msgid "Créer dans l'admin"
+msgstr "Im Admin anlegen"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:68
 msgid "File MIP"
 msgstr "MIP-Warteschlange"
 
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:63
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:70
 #, python-format
 msgid "%(n)s mise à jour en attente"
 msgid_plural "%(n)s mises à jour en attente"
 msgstr[0] "%(n)s Aktualisierung ausstehend"
 msgstr[1] "%(n)s Aktualisierungen ausstehend"
 
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:64
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:71
 msgid "Voir la file"
 msgstr "Warteschlange anzeigen"
 
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:72
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:79
 msgid "Générer le lien de gestion"
 msgstr "Verwaltungslink erzeugen"
 
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:77
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:84
+#: results/templates/results/race_manage.html:99
+msgid "Régénérer le lien de gestion"
+msgstr "Verwaltungslink neu generieren"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:89
 msgid "Générer les accès O'checklist"
 msgstr "O'checklist-Zugänge erzeugen"
 
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:87
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:99
 msgid "Régénérer la clé API"
 msgstr "API-Schlüssel neu erzeugen"
 
-#: results/templates/admin/results/competitionconfig/_mip_panel.html:87
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:99
 msgid "Générer la clé API"
 msgstr "API-Schlüssel erzeugen"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:103
+#: results/templates/results/race_manage.html:298
+msgid "Désactiver le relais DNS"
+msgstr "DNS-Weiterleitung deaktivieren"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:107
+#: results/templates/results/race_manage.html:303
+msgid "Activer le relais DNS"
+msgstr "DNS-Weiterleitung aktivieren"
 
 #: results/templates/admin/results/competitionconfig/change_list.html:9
 #: results/tests/test_i18n.py:438
@@ -3626,10 +3666,6 @@ msgid "Régénérer le lien de gestion ? L\\'ancien lien ne fonctionnera plus."
 msgstr ""
 "Verwaltungslink neu generieren? Dann geht\\'s mit dem alten Link nicht mehr."
 
-#: results/templates/results/race_manage.html:99
-msgid "Régénérer le lien de gestion"
-msgstr "Verwaltungslink neu generieren"
-
 #: results/templates/results/race_manage.html:107
 #: results/templates/results/race_manage.html:113
 #: results/tests/test_i18n.py:446
@@ -3754,14 +3790,6 @@ msgstr "Aktiviert"
 #: results/templates/results/race_manage.html:289
 msgid "Désactivé"
 msgstr "Deaktiviert"
-
-#: results/templates/results/race_manage.html:298
-msgid "Désactiver le relais DNS"
-msgstr "DNS-Weiterleitung deaktivieren"
-
-#: results/templates/results/race_manage.html:303
-msgid "Activer le relais DNS"
-msgstr "DNS-Weiterleitung aktivieren"
 
 #: results/templates/results/race_manage.html:309
 msgid ""
@@ -4310,6 +4338,9 @@ msgstr "Passwort ändern"
 #: templates/admin/base_site.html:77
 msgid "Log out"
 msgstr "Abmelden"
+
+#~ msgid "Personnalisée"
+#~ msgstr "Angepasst"
 
 #~ msgid "Atelier Départ"
 #~ msgstr "Startbereich"

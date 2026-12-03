@@ -31,6 +31,25 @@ class TestGetRaceConfig:
 
 # ─── set_relay_dns ────────────────────────────────────────────────────────────
 
+class TestEnsureRaceConfig:
+
+    def test_cree_la_configuration_absente(self):
+        config = MagicMock()
+        with patch.object(MipRaceConfig.objects, 'get_or_create') as mock_get:
+            mock_get.return_value = (config, True)
+            result = services.ensure_race_config(42)
+        assert result is config
+        mock_get.assert_called_once_with(cid=42)
+
+    def test_conserve_la_configuration_existante(self):
+        config = MagicMock()
+        with patch.object(MipRaceConfig.objects, 'get_or_create') as mock_get:
+            mock_get.return_value = (config, False)
+            assert services.ensure_race_config(42) is config
+
+
+# ─── set_relay_dns ────────────────────────────────────────────────────────────
+
 class TestSetRelayDns:
 
     def test_active_et_sauvegarde(self):

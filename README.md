@@ -34,7 +34,7 @@ Interface web de résultats en temps réel pour les compétitions de **course d'
 | **Import IOF** | Fichier `ResultList` IOF Data Standard v3 (individuel ou relais), page privée ou commande `import_iof` |
 | **O'checklist** | Rapports de départ YAML, page de suivi et URL d'envoi courte `/o/<code>` propres à chaque course |
 | **Relais MIP** | Puces modifiées (et DNS en option) relayées à MeOS via un serveur MIP |
-| **Admin course** | Fiche compétition : liens MIP/O'checklist, régénération des accès, relais DNS et purge de la configuration MIP |
+| **Admin course** | Fiche compétition : liens MIP/O'checklist, régénération des accès, relais DNS, création automatique et purge de la configuration MIP |
 | **4 langues** | Sélecteur de drapeaux dans la barre (fr · en · de · sv) — langue du navigateur à la 1ʳᵉ visite, choix conservé en cookie, URLs identiques dans toutes les langues |
 
 ## Stack

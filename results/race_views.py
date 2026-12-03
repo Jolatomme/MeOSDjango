@@ -360,6 +360,7 @@ class RaceManageView(View):
             # La page et l'URL d'envoi O'checklist meurent immédiatement.
             mode = _race_mode(request.POST)
             regenerate_ochecklist_credentials(config)
+            mip_services.ensure_race_config(config.cid)
             return redirect(
                 f"{request.path}?ok=ochecklist{_race_mode_query(mode)}"
             )

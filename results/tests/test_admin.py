@@ -162,14 +162,12 @@ class TestCompetitionConfigAdmin:
             '/admin/results/competitionconfig/5/change/'
         )
         with patch(
-            'results.admin.mip_services.get_race_config',
-            return_value=MagicMock(relay_dns=False),
+            'results.admin.Mopcompetition',
         ):
             form_class = inst.get_form(
                 request, obj=CompetitionConfig(cid=5), change=True,
             )
         assert 'created_at' not in form_class.base_fields
-        assert 'mip_relay_dns' in form_class.base_fields
         assert 'homepage' in form_class.base_fields
         assert 'livelox' in form_class.base_fields
         assert 'logo' in form_class.base_fields
@@ -187,11 +185,7 @@ class TestCompetitionConfigAdminForm:
     def _form(self, competition, data=None, files=None):
         from results.admin import CompetitionConfigAdminForm
         from results.models import CompetitionConfig
-        with patch('results.admin.Mopcompetition') as MockCompetition, \
-             patch(
-                 'results.admin.mip_services.get_race_config',
-                 return_value=MagicMock(relay_dns=False),
-             ):
+        with patch('results.admin.Mopcompetition') as MockCompetition:
             MockCompetition.objects.filter.return_value.first.return_value = (
                 competition
             )
@@ -616,13 +610,17 @@ class TestChangeformView:
 
 class TestMipContext:
 
-    def _call(self, obj):
+    _UNSET = object()
+
+    def _call(self, obj, mip_config=_UNSET):
         from results.admin import CompetitionConfigAdmin
         inst = CompetitionConfigAdmin.__new__(CompetitionConfigAdmin)
         request = RequestFactory().get('/admin/results/competitionconfig/5/change/')
+        if mip_config is self._UNSET:
+            mip_config = MagicMock(relay_dns=False)
         with patch('results.admin.MipRaceConfig') as MockConfig, \
              patch('results.admin.MipUpdate') as MockUpdate:
-            MockConfig.objects.filter.return_value.first.return_value = 'config'
+            MockConfig.objects.filter.return_value.first.return_value = mip_config
             MockUpdate.objects.filter.return_value.count.return_value = 3
             context = inst._mip_context(request, obj)
         self.MockConfig = MockConfig
@@ -638,7 +636,8 @@ class TestMipContext:
             ochecklist_token='page-token',
             ochecklist_code='abcd2345',
         )
-        context = self._call(obj)
+        mip_config = MagicMock(relay_dns=True)
+        context = self._call(obj, mip_config=mip_config)
         assert context['show_mip_panel'] is True
         assert context['mip_url'] == 'http://testserver/mip/key123/'
         assert context['mip_has_key'] is True
@@ -651,12 +650,27 @@ class TestMipContext:
         assert context['ochecklist_update_url'] == (
             'http://testserver/o/abcd2345'
         )
-        assert context['mip_config'] == 'config'
+        assert context['mip_config'] is mip_config
+        assert context['mip_relay_dns'] is True
         assert context['mip_pending_count'] == 3
-        assert 'meosmip/mipraceconfig' in context['mip_config_admin_url']
-        assert '?q=5' in context['mip_config_admin_url']
+        assert context['mip_config_admin_url'] == (
+            '/admin/meosmip/mipraceconfig/5/change/'
+        )
         assert 'meosmip/mipupdate' in context['mip_updates_admin_url']
         assert '?cid__exact=5' in context['mip_updates_admin_url']
+
+    def test_lien_creation_quand_la_configuration_manque(self):
+        from types import SimpleNamespace
+        obj = SimpleNamespace(
+            cid=7, api_key=None, manage_token=None,
+            ochecklist_token=None, ochecklist_code=None,
+        )
+        context = self._call(obj, mip_config=None)
+        assert context['mip_config'] is None
+        assert context['mip_relay_dns'] is False
+        assert context['mip_config_admin_url'] == (
+            '/admin/meosmip/mipraceconfig/add/?cid=7'
+        )
 
     def test_url_generique_sans_cle_api_et_secrets_absents(self):
         from types import SimpleNamespace
@@ -703,9 +717,12 @@ class TestMipActions:
         configs = [MagicMock(cid=1)]
         with patch(
             'results.admin.regenerate_ochecklist_credentials'
-        ) as mock_regen, patch.object(inst, 'message_user') as mock_msg:
+        ) as mock_regen, patch(
+            'results.admin.mip_services.ensure_race_config',
+        ) as mock_ensure, patch.object(inst, 'message_user') as mock_msg:
             inst.regenerate_ochecklist_access(request, configs)
         mock_regen.assert_called_once_with(configs[0])
+        mock_ensure.assert_called_once_with(1)
         mock_msg.assert_called_once()
 
     def test_delete_mip_config(self):
@@ -736,12 +753,12 @@ class TestMipChangeformActions:
         ):
             yield
 
-    def _call(self, flag, obj=None):
+    def _call(self, flag, obj=None, value='1'):
         from results.admin import CompetitionConfigAdmin
         inst = CompetitionConfigAdmin.__new__(CompetitionConfigAdmin)
         inst.model = MagicMock()
         obj = obj or MagicMock(cid=5, pk=5)
-        request = RequestFactory().post('/change/5/', {flag: '1'})
+        request = RequestFactory().post('/change/5/', {flag: value})
         request._dont_enforce_csrf_checks = True
         with patch.object(inst, 'get_object', return_value=obj), \
              patch.object(inst, 'message_user') as mock_msg:
@@ -764,20 +781,65 @@ class TestMipChangeformActions:
         self.mock_msg.assert_called_once()
         assert response.status_code == 302
 
+    def test_regenerate_manage_token(self):
+        with patch('results.admin.regenerate_manage_token') as mock_action:
+            response = self._call('_regenerate_manage_token')
+        mock_action.assert_called_once_with(self.obj)
+        self.mock_msg.assert_called_once()
+        assert response.status_code == 302
+
     def test_generate_ochecklist(self):
-        with patch('results.admin.ensure_ochecklist_credentials') as mock_action:
+        with patch('results.admin.ensure_ochecklist_credentials') as mock_action, \
+             patch('results.admin.mip_services.ensure_race_config') as mock_ensure:
             response = self._call('_generate_ochecklist')
         mock_action.assert_called_once_with(self.obj)
+        mock_ensure.assert_called_once_with(5)
         self.mock_msg.assert_called_once()
         assert response.status_code == 302
 
     def test_regenerate_ochecklist(self):
         with patch(
             'results.admin.regenerate_ochecklist_credentials'
-        ) as mock_action:
+        ) as mock_action, patch(
+            'results.admin.mip_services.ensure_race_config',
+        ) as mock_ensure:
             response = self._call('_regenerate_ochecklist')
         mock_action.assert_called_once_with(self.obj)
+        mock_ensure.assert_called_once_with(5)
         self.mock_msg.assert_called_once()
+        assert response.status_code == 302
+
+    def test_active_le_relais_dns(self):
+        with patch(
+            'results.admin.mip_services.set_relay_dns'
+        ) as mock_set, patch(
+            'meosmip.relay.on_relay_dns_toggled'
+        ) as mock_toggle:
+            response = self._call('_toggle_relay_dns', value='1')
+        mock_set.assert_called_once_with(5, True)
+        mock_toggle.assert_called_once_with(5, True)
+        self.mock_msg.assert_called_once()
+        assert response.status_code == 302
+
+    def test_desactive_le_relais_dns(self):
+        with patch(
+            'results.admin.mip_services.set_relay_dns'
+        ) as mock_set, patch(
+            'meosmip.relay.on_relay_dns_toggled'
+        ) as mock_toggle:
+            response = self._call('_toggle_relay_dns', value='0')
+        mock_set.assert_called_once_with(5, False)
+        mock_toggle.assert_called_once_with(5, False)
+        self.mock_msg.assert_called_once()
+        assert response.status_code == 302
+
+    def test_echec_du_relais_dns_est_journalise(self):
+        with patch('results.admin.mip_services.set_relay_dns'), patch(
+            'meosmip.relay.on_relay_dns_toggled',
+            side_effect=RuntimeError('boom'),
+        ), patch('results.admin.logger') as mock_logger:
+            response = self._call('_toggle_relay_dns')
+        mock_logger.exception.assert_called_once()
         assert response.status_code == 302
 
     def test_delete_mip_config(self):
@@ -798,9 +860,12 @@ class TestSaveModelCredentials:
         form = MagicMock()
         with patch(
             'django.contrib.admin.options.ModelAdmin.save_model'
-        ) as mock_super:
+        ) as mock_super, patch(
+            'results.admin.mip_services.ensure_race_config',
+        ) as mock_ensure:
             inst.save_model(request, obj, form, change)
         self.mock_super = mock_super
+        self.mock_ensure = mock_ensure
         return form
 
     def test_course_creee_dans_admin_recoit_tous_les_secrets(self):
@@ -823,6 +888,7 @@ class TestSaveModelCredentials:
         assert obj.ochecklist_code == 'code1234'
         assert mock_secret.call_count == 3
         mock_code.assert_called_once_with()
+        self.mock_ensure.assert_called_once_with(12)
         form.save_competition_fields.assert_called_once_with()
 
     def test_course_modifiee_ne_regenere_pas_les_secrets(self):
@@ -836,6 +902,7 @@ class TestSaveModelCredentials:
             self._call(change=True, obj=obj)
         mock_secret.assert_not_called()
         mock_code.assert_not_called()
+        self.mock_ensure.assert_not_called()
 
     def test_secrets_existants_conserves(self):
         from results.admin import CompetitionConfigAdmin
@@ -859,59 +926,6 @@ class TestSaveModelCredentials:
         mock_code.assert_called_once_with()
 
 
-class TestSaveMipConfig:
-
-    def _form(self, relay_dns=False):
-        from results.admin import CompetitionConfigAdminForm
-        form = CompetitionConfigAdminForm.__new__(CompetitionConfigAdminForm)
-        form.instance = MagicMock(cid=5)
-        form._mip_relay_dns = relay_dns
-        form.cleaned_data = {'mip_relay_dns': not relay_dns}
-        return form
-
-    def test_active_le_relais_dns(self):
-        form = self._form(relay_dns=False)
-        with patch('results.admin.mip_services.set_relay_dns') as mock_set, \
-             patch('meosmip.relay.on_relay_dns_toggled') as mock_toggle:
-            form.save_mip_config()
-        mock_set.assert_called_once_with(5, True)
-        mock_toggle.assert_called_once_with(5, True)
-
-    def test_desactive_le_relais_dns(self):
-        form = self._form(relay_dns=True)
-        with patch('results.admin.mip_services.set_relay_dns') as mock_set, \
-             patch('meosmip.relay.on_relay_dns_toggled') as mock_toggle:
-            form.save_mip_config()
-        mock_set.assert_called_once_with(5, False)
-        mock_toggle.assert_called_once_with(5, False)
-
-    def test_sans_changement_ne_touche_pas_a_la_configuration(self):
-        form = self._form(relay_dns=True)
-        form.cleaned_data = {'mip_relay_dns': True}
-        with patch('results.admin.mip_services.set_relay_dns') as mock_set, \
-             patch('meosmip.relay.on_relay_dns_toggled') as mock_toggle:
-            form.save_mip_config()
-        mock_set.assert_not_called()
-        mock_toggle.assert_not_called()
-
-    def test_champ_absent_du_formulaire_inline(self):
-        form = self._form(relay_dns=False)
-        form.cleaned_data = {'frozen': True}
-        with patch('results.admin.mip_services.set_relay_dns') as mock_set:
-            form.save_mip_config()
-        mock_set.assert_not_called()
-
-    def test_echec_du_relais_est_journalise_sans_casser_l_enregistrement(self):
-        form = self._form(relay_dns=False)
-        with patch('results.admin.mip_services.set_relay_dns'), \
-             patch(
-                 'meosmip.relay.on_relay_dns_toggled',
-                 side_effect=RuntimeError('boom'),
-             ), patch('results.admin.logger') as mock_logger:
-            form.save_mip_config()
-        mock_logger.exception.assert_called_once()
-
-
 class TestMipPanelTemplate:
 
     def _render(self, **overrides):
@@ -923,8 +937,9 @@ class TestMipPanelTemplate:
             'mip_url': 'https://exemple.test/mip/key/',
             'mip_has_key': True,
             'mip_config': None,
+            'mip_relay_dns': False,
             'mip_pending_count': 2,
-            'mip_config_admin_url': '/admin/meosmip/mipraceconfig/?q=5',
+            'mip_config_admin_url': '/admin/meosmip/mipraceconfig/add/?cid=5',
             'mip_updates_admin_url': '/admin/meosmip/mipupdate/?cid__exact=5',
         }
         context.update(overrides)
@@ -942,10 +957,14 @@ class TestMipPanelTemplate:
         assert 'href="https://exemple.test/mip/key/"' not in html
         assert '2 mises à jour en attente' in html
         assert 'name="_regenerate_api_key"' in html
+        assert 'name="_regenerate_manage_token"' in html
         assert 'name="_regenerate_ochecklist"' in html
+        assert 'name="_toggle_relay_dns"' in html
+        assert 'Activer le relais DNS' in html
         assert 'name="_delete_mip_config"' in html
         assert 'name="_generate_manage_token"' not in html
         assert 'name="_generate_ochecklist"' not in html
+        assert 'Créer dans l' in html
 
     def test_propose_la_generation_des_acces_absents(self):
         html = self._render(
@@ -954,41 +973,20 @@ class TestMipPanelTemplate:
         )
         assert 'name="_generate_manage_token"' in html
         assert 'name="_generate_ochecklist"' in html
+        assert 'name="_regenerate_manage_token"' not in html
         assert 'name="_regenerate_ochecklist"' not in html
         assert 'Générer la clé API' in html
         assert 'Régénérer la clé API' not in html
         assert 'URL générique' in html
 
-    def test_marque_la_configuration_personnalisee(self):
-        html = self._render(mip_config=MagicMock())
-        assert 'Personnalisée' in html
-
-
-class TestSaveMipConfigGuards:
-
-    def test_sans_cid_ne_touche_pas_a_la_configuration(self):
-        from results.admin import CompetitionConfigAdminForm
-        form = CompetitionConfigAdminForm.__new__(CompetitionConfigAdminForm)
-        form.instance = MagicMock(cid=None)
-        form._mip_relay_dns = False
-        form.cleaned_data = {'mip_relay_dns': True}
-        with patch('results.admin.mip_services.set_relay_dns') as mock_set:
-            form.save_mip_config()
-        mock_set.assert_not_called()
-
-    def test_echec_du_save_mip_est_journalise_sans_casser_l_enregistrement(self):
-        from results.admin import CompetitionConfigAdmin
-        from results.models import CompetitionConfig
-        inst = CompetitionConfigAdmin(CompetitionConfig, None)
-        request = RequestFactory().post('/admin/results/competitionconfig/5/change/')
-        obj = MagicMock(cid=5)
-        form = MagicMock()
-        form.save_mip_config.side_effect = RuntimeError('boom')
-        with patch(
-            'django.contrib.admin.options.ModelAdmin.save_model'
-        ), patch('results.admin.logger') as mock_logger:
-            inst.save_model(request, obj, form, change=True)
-        mock_logger.exception.assert_called_once()
+    def test_marque_la_configuration_configuree(self):
+        html = self._render(
+            mip_config=MagicMock(), mip_relay_dns=True,
+            mip_config_admin_url='/admin/meosmip/mipraceconfig/5/change/',
+        )
+        assert 'Configurée' in html
+        assert 'Ouvrir dans l' in html
+        assert 'Désactiver le relais DNS' in html
 
 
 class TestChangeformPermissions:

@@ -457,9 +457,10 @@ class TestRaceManageView:
         assert response['Location'] == '/gestion-course/nouveau-jeton/?ok=link'
         mock_regen.assert_called_once_with(config)
 
+    @patch('results.race_views.mip_services.ensure_race_config')
     @patch('results.race_views.regenerate_ochecklist_credentials', return_value='nouveau-jeton')
     @patch('results.race_views.CompetitionConfig')
-    def test_post_regenere_url_ochecklist(self, MockConfig, mock_regen):
+    def test_post_regenere_url_ochecklist(self, MockConfig, mock_regen, mock_ensure):
         """Régénérer les accès O'checklist invalide page et URL d'envoi."""
         config = _config()
         MockConfig.objects.filter.return_value.first.return_value = config
@@ -474,6 +475,7 @@ class TestRaceManageView:
         assert response.status_code == 302
         assert response['Location'] == '/gestion-course/jeton-prive-abc/?ok=ochecklist&mode=iof'
         mock_regen.assert_called_once_with(config)
+        mock_ensure.assert_called_once_with(config.cid)
 
     @patch('meosmip.relay.on_relay_dns_toggled')
     @patch('results.race_views.mip_services.set_relay_dns')

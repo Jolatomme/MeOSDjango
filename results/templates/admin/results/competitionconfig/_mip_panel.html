@@ -1,5 +1,6 @@
 {% load i18n %}
 
+{% blocktranslate asvar confirm_regen_manage %}Régénérer le lien de gestion ? L'ancien lien ne fonctionnera plus.{% endblocktranslate %}
 {% blocktranslate asvar confirm_regen_api %}Régénérer la clé API ? L'ancienne URL MIP ne fonctionnera plus.{% endblocktranslate %}
 {% blocktranslate asvar confirm_regen_ochecklist %}Régénérer les accès O'checklist ? L'ancienne page et l'ancienne URL d'envoi ne fonctionneront plus.{% endblocktranslate %}
 {% blocktranslate asvar confirm_delete_mip %}Supprimer la configuration MIP de cette course ? Le relais DNS et la file d'attente seront effacés.{% endblocktranslate %}
@@ -50,11 +51,17 @@
       <span class="co-mip-label">{% translate "Configuration MIP" %}</span>
       <span class="co-mip-value">
         {% if mip_config %}
-          <span class="co-mip-badge">{% translate "Personnalisée" %}</span>
+          <span class="co-mip-badge">{% translate "Configurée" %}</span>
         {% else %}
           <span class="co-mip-badge co-mip-badge-muted">{% translate "Par défaut" %}</span>
         {% endif %}
-        <a href="{{ mip_config_admin_url }}">{% translate "Ouvrir dans l'admin" %}</a>
+        <a href="{{ mip_config_admin_url }}">
+          {% if mip_config %}
+            {% translate "Ouvrir dans l'admin" %}
+          {% else %}
+            {% translate "Créer dans l'admin" %}
+          {% endif %}
+        </a>
       </span>
     </div>
     <div class="co-mip-line">
@@ -71,6 +78,11 @@
       <button type="submit" name="_generate_manage_token" class="button">
         {% translate "Générer le lien de gestion" %}
       </button>
+    {% else %}
+      <button type="submit" name="_regenerate_manage_token" class="button"
+              onclick="return confirm('{{ confirm_regen_manage|escapejs }}');">
+        {% translate "Régénérer le lien de gestion" %}
+      </button>
     {% endif %}
     {% if not ochecklist_url or not ochecklist_update_url %}
       <button type="submit" name="_generate_ochecklist" class="button">
@@ -86,6 +98,15 @@
             {% if mip_has_key %}onclick="return confirm('{{ confirm_regen_api|escapejs }}');"{% endif %}>
       {% if mip_has_key %}{% translate "Régénérer la clé API" %}{% else %}{% translate "Générer la clé API" %}{% endif %}
     </button>
+    {% if mip_relay_dns %}
+      <button type="submit" name="_toggle_relay_dns" value="0" class="button">
+        {% translate "Désactiver le relais DNS" %}
+      </button>
+    {% else %}
+      <button type="submit" name="_toggle_relay_dns" value="1" class="button">
+        {% translate "Activer le relais DNS" %}
+      </button>
+    {% endif %}
     <button type="submit" name="_delete_mip_config" class="deletelink"
             onclick="return confirm('{{ confirm_delete_mip|escapejs }}');">
       {% translate "Supprimer la configuration MIP" %}
