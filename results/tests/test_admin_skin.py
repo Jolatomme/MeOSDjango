@@ -129,6 +129,14 @@ class TestAdminCss:
         assert '.co-admin-logo-preview img' in css
         assert 'max-height: 5rem;' in css
 
+    def test_boutons_du_panneau_mip_alignes_sur_la_barre_d_enregistrement(self):
+        """Les <button> du panneau échappent à « form .button » (padding
+        2px 3px) : on leur rend le gabarit des <input type="submit">."""
+        css = ADMIN_CSS.read_text()
+        assert '.co-mip-actions button.button {' in css
+        assert 'padding: 10px 15px;' in css
+        assert '.co-mip-actions .co-danger-btn {' in css
+
 
 # ─── Bascule de thème partagée ────────────────────────────────────────────────
 

@@ -965,6 +965,16 @@ class TestMipPanelTemplate:
         assert 'name="_generate_manage_token"' not in html
         assert 'name="_generate_ochecklist"' not in html
         assert 'Créer dans l' in html
+        # Boutons alignés sur la barre d'enregistrement : les actions vertes
+        # sont des <input type="submit"> natifs, la suppression utilise le
+        # même style rouge que « Supprimer la compétition ».
+        assert '<input type="submit" name="_regenerate_manage_token"' in html
+        assert '<input type="submit" name="_regenerate_ochecklist"' in html
+        assert '<input type="submit" name="_regenerate_api_key"' in html
+        assert (
+            '<input type="submit" name="_delete_mip_config" '
+            'class="co-danger-btn"'
+        ) in html
 
     def test_propose_la_generation_des_acces_absents(self):
         html = self._render(

@@ -496,7 +496,8 @@ fieldset .inline-heading {
 
 /* Boutons de suppression (change_form CompetitionConfig). */
 .submit-row .co-danger-btn,
-.co-fieldset-actions .co-danger-btn {
+.co-fieldset-actions .co-danger-btn,
+.co-mip-actions .co-danger-btn {
   background: var(--co-warn);
   color: #fff;
 }
@@ -508,7 +509,8 @@ fieldset .inline-heading {
 }
 
 .submit-row .co-danger-btn:hover,
-.co-fieldset-actions .co-danger-btn:hover {
+.co-fieldset-actions .co-danger-btn:hover,
+.co-mip-actions .co-danger-btn:hover {
   background: #a71d2a;
 }
 
@@ -678,8 +680,18 @@ body.login {
 }
 
 .co-mip-actions .button,
-.co-mip-actions .deletelink {
+.co-mip-actions .co-danger-btn {
   margin: 0;
+}
+
+/* Django applique « form .button » (padding 2px 3px, graisse normale) aux
+   <button>, contrairement aux <input type="submit"> de la barre
+   d'enregistrement. On rétablit le même gabarit pour que les boutons du
+   panneau aient exactement la même taille et la même graisse. */
+.co-mip-actions button.button {
+  padding: 10px 15px;
+  font-weight: 600;
+  line-height: normal;
 }
 
 /* ══ 15. Pied de page et divers ═════════════════════════════════════════════ */

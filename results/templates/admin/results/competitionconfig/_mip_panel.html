@@ -75,29 +75,29 @@
 
   <div class="co-mip-actions">
     {% if not manage_url %}
-      <button type="submit" name="_generate_manage_token" class="button">
-        {% translate "Générer le lien de gestion" %}
-      </button>
+      <input type="submit" name="_generate_manage_token" class="button"
+             value="{% translate "Générer le lien de gestion" %}">
     {% else %}
-      <button type="submit" name="_regenerate_manage_token" class="button"
-              onclick="return confirm('{{ confirm_regen_manage|escapejs }}');">
-        {% translate "Régénérer le lien de gestion" %}
-      </button>
+      <input type="submit" name="_regenerate_manage_token" class="button"
+             value="{% translate "Régénérer le lien de gestion" %}"
+             onclick="return confirm('{{ confirm_regen_manage|escapejs }}');">
     {% endif %}
     {% if not ochecklist_url or not ochecklist_update_url %}
-      <button type="submit" name="_generate_ochecklist" class="button">
-        {% translate "Générer les accès O'checklist" %}
-      </button>
+      <input type="submit" name="_generate_ochecklist" class="button"
+             value="{% translate "Générer les accès O'checklist" %}">
     {% else %}
-      <button type="submit" name="_regenerate_ochecklist" class="button"
-              onclick="return confirm('{{ confirm_regen_ochecklist|escapejs }}');">
-        {% translate "Régénérer les accès O'checklist" %}
-      </button>
+      <input type="submit" name="_regenerate_ochecklist" class="button"
+             value="{% translate "Régénérer les accès O'checklist" %}"
+             onclick="return confirm('{{ confirm_regen_ochecklist|escapejs }}');">
     {% endif %}
-    <button type="submit" name="_regenerate_api_key" class="button"
-            {% if mip_has_key %}onclick="return confirm('{{ confirm_regen_api|escapejs }}');"{% endif %}>
-      {% if mip_has_key %}{% translate "Régénérer la clé API" %}{% else %}{% translate "Générer la clé API" %}{% endif %}
-    </button>
+    {% if mip_has_key %}
+      <input type="submit" name="_regenerate_api_key" class="button"
+             value="{% translate "Régénérer la clé API" %}"
+             onclick="return confirm('{{ confirm_regen_api|escapejs }}');">
+    {% else %}
+      <input type="submit" name="_regenerate_api_key" class="button"
+             value="{% translate "Générer la clé API" %}">
+    {% endif %}
     {% if mip_relay_dns %}
       <button type="submit" name="_toggle_relay_dns" value="0" class="button">
         {% translate "Désactiver le relais DNS" %}
@@ -107,9 +107,8 @@
         {% translate "Activer le relais DNS" %}
       </button>
     {% endif %}
-    <button type="submit" name="_delete_mip_config" class="deletelink"
-            onclick="return confirm('{{ confirm_delete_mip|escapejs }}');">
-      {% translate "Supprimer la configuration MIP" %}
-    </button>
+    <input type="submit" name="_delete_mip_config" class="co-danger-btn"
+           value="{% translate "Supprimer la configuration MIP" %}"
+           onclick="return confirm('{{ confirm_delete_mip|escapejs }}');">
   </div>
 </fieldset>
