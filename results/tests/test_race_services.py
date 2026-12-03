@@ -280,6 +280,27 @@ class TestKeyServices:
         assert config.manage_token == new_token
         config.save.assert_called_once_with(update_fields=['manage_token'])
 
+    def test_ensure_manage_token_genere_un_lien_absent(self):
+        from results.services import ensure_manage_token
+        config = SimpleNamespace(cid=9, manage_token=None, save=MagicMock())
+
+        token = ensure_manage_token(config)
+
+        assert token == config.manage_token
+        assert len(token) == 43
+        config.save.assert_called_once_with(update_fields=['manage_token'])
+
+    def test_ensure_manage_token_conserve_un_lien_existant(self):
+        from results.services import ensure_manage_token
+        config = SimpleNamespace(
+            cid=9, manage_token='jeton-existant', save=MagicMock(),
+        )
+
+        token = ensure_manage_token(config)
+
+        assert token == 'jeton-existant'
+        config.save.assert_not_called()
+
     def test_ensure_credentials_genere_les_deux_champs(self):
         from results.services import ensure_ochecklist_credentials
         config = SimpleNamespace(

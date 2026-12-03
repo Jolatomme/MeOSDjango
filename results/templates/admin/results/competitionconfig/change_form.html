@@ -9,3 +9,10 @@
   {% endif %}
 {% endfor %}
 {% endblock %}
+
+{% block after_field_sets %}
+  {{ block.super }}
+  {% if show_mip_panel %}
+    {% include "admin/results/competitionconfig/_mip_panel.html" %}
+  {% endif %}
+{% endblock %}

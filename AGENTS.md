@@ -70,7 +70,9 @@ python manage.py compilemessages                  # *.mo ignored by git — requ
   - `templates/admin/base_site.html` (dossier `TEMPLATES['DIRS']`, seul endroit prioritaire sur `django.contrib.admin`, 1er dans `INSTALLED_APPS`) : marque (logo club + `SITE_NAME`), lien « Retour au site », chargement de `site.css` + `admin.css` + `admin-theme.js`, retrait de `admin/js/theme.js`
   - `results/static/results/css/admin.css` : pont des variables de l'admin (`--primary`, `--header-bg`, `--button-bg`, messages, tableaux…) vers les tokens `--co-*` de `site.css` — polices, couleurs, cartes et mode sombre suivent automatiquement
   - `results/static/results/js/admin-theme.js` : thème sombre **partagé avec le site** (clé `co-theme` de `localStorage`) ; le bouton natif `.theme-toggle` conservé sur les pages de mot de passe est branché sur la même clé
-  - Tests : `results/tests/test_admin_skin.py` (rendu de `/admin/login/` sans DB)
+  - **Fiche course (`CompetitionConfig`)** : panneau « MIP et O'checklist » (`results/templates/admin/results/competitionconfig/_mip_panel.html`) avec liens de gestion, page de suivi O'checklist, URL d'envoi courte, URL du serveur MIP, état de `MipRaceConfig` et compteur de la file ; boutons pour générer/régénérer les accès O'checklist et la clé API, supprimer la configuration MIP, et case « relayer les DNS ». Une course créée dans l'admin reçoit automatiquement `api_key`, `manage_token`, `ochecklist_token` et `ochecklist_code` (`save_model` → `_generate_missing_credentials`). Actions groupées équivalentes sur le changelist (`regenerate_api_keys`, `regenerate_ochecklist_access`, `delete_mip_config`). La suppression « Données MOP » efface aussi la configuration et la file MIP.
+  - `MipRaceConfigAdmin.save_model` synchronise le relais DNS modifié depuis l'admin MIP (purge des statuts en attente à la désactivation, rejeu du dernier rapport à l'activation), comme la page de gestion.
+  - Tests : `results/tests/test_admin_skin.py` (rendu de `/admin/login/` sans DB), `results/tests/test_admin.py` (panneau MIP, actions, secrets) et `meosmip/tests/test_admin.py` (synchro du relais DNS).
 
 ## Testing
 
@@ -149,8 +151,8 @@ MeOSDjango/
 │   ├── static/results/                # CSS (site.css, dark.css, admin.css…), JS (site.js,
 │   │                                  # admin-theme.js, results-splits.js…), images, fonts
 │   ├── templates/results/             # Django templates (dont race_import_iof.html)
-│   ├── templates/admin/results/       # Surcharge change_form CompetitionConfig (bouton MOP)
-│   ├── migrations/                    # 0001–0010 (mop* historiques + modèles Django-managed)
+│   ├── templates/admin/results/       # Surcharge change_form CompetitionConfig (panneau MIP/O'checklist, bouton MOP)
+│   ├── migrations/                    # 0001–0011 (mop* historiques + modèles Django-managed)
 │   └── tests/                         # Suite pytest (DB mockée) + test_site_js.test.js (jest)
 │       ├── conftest.py
 │       ├── test_iof_importer.py
@@ -186,7 +188,7 @@ MeOSDjango/
 │   ├── utils.py                       # XML MIPData + normalisation nom/puce/dossard
 │   ├── views.py                       # GET /mip/[/<api_key>/], auth Pwd/Competition
 │   ├── urls.py
-│   ├── admin.py
+│   ├── admin.py                       # MipRaceConfig/MipUpdate + synchro du relais DNS
 │   ├── apps.py
 │   ├── migrations/0001_initial.py     # Tables MIP (managed=True)
 │   └── tests/                         # test_views, test_relay, test_services,

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 08:04+0100\n"
+"POT-Creation-Date: 2026-12-03 08:38+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -26,11 +26,11 @@ msgstr "MeOS MIP relay"
 msgid "compétition"
 msgstr "Competition"
 
-#: meosmip/models.py:19
+#: meosmip/models.py:19 results/admin.py:62
 msgid "relayer les DNS"
 msgstr "relay DNS statuses"
 
-#: meosmip/models.py:21
+#: meosmip/models.py:21 results/admin.py:65
 msgid "Relayer les statuts DNS de l'atelier de départ vers MeOS"
 msgstr "Relay DNS statuses from the start tent to MeOS"
 
@@ -122,6 +122,7 @@ msgid "Rapport de l'atelier de départ"
 msgstr "Start tent report"
 
 #: ochecklist/templates/ochecklist/race_home.html:7
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:31
 #: results/templates/results/race_manage.html:251
 msgid "URL d'envoi O'checklist"
 msgstr "O'checklist upload URL"
@@ -386,64 +387,123 @@ msgid_plural "%(n)s rapports supprimés."
 msgstr[0] "%(n)s report deleted."
 msgstr[1] "%(n)s reports deleted."
 
-#: results/admin.py:32 results/forms.py:86
+#: results/admin.py:44 results/forms.py:86
 #: results/templates/results/race_create.html:91
 #: results/templates/results/race_manage.html:375
 msgid "Site web de l'organisateur"
 msgstr "Organizer website"
 
-#: results/admin.py:44 results/forms.py:122 results/forms.py:132
+#: results/admin.py:56 results/forms.py:122 results/forms.py:132
 #: results/templates/results/race_create.html:134
 #: results/templates/results/race_manage.html:416
 msgid "Logo de l'organisateur"
 msgstr "Organizer logo"
 
-#: results/admin.py:47 results/templates/results/race_create.html:146
+#: results/admin.py:59 results/templates/results/race_create.html:146
 #: results/templates/results/race_manage.html:447
 msgid "SVG, PNG ou JPEG — 2 Mo maximum."
 msgstr "SVG, PNG or JPEG — 2 MB max."
 
-#: results/admin.py:81
+#: results/admin.py:104
 msgid "Logo actuel :"
 msgstr "Current logo:"
 
-#: results/admin.py:141 results/templates/results/race_create.html:32
+#: results/admin.py:190 results/templates/results/race_create.html:32
 msgid "Informations de la course"
 msgstr "Race information"
 
-#: results/admin.py:145
+#: results/admin.py:194
 msgid "Accès MeOS"
 msgstr "MeOS access"
 
-#: results/admin.py:182 results/templates/results/race_manage.html:181
+#: results/admin.py:256 results/templates/results/race_manage.html:181
 msgid "Compétition"
 msgstr "Competition"
 
-#: results/admin.py:189 results/forms.py:81 results/models.py:67
+#: results/admin.py:263 results/forms.py:81 results/models.py:67
 #: results/templates/results/competition_list.html:53
 msgid "Date"
 msgstr "Date"
 
-#: results/admin.py:206
+#: results/admin.py:285
 #, python-format
 msgid ""
 "%(n)s lien(s) de gestion révoqué(s) — les clés API MeOS restent actives."
 msgstr "%(n)s management link(s) revoked — the MeOS API keys stay active."
 
-#: results/admin.py:214
+#: results/admin.py:293
 msgid "Révoquer les liens de gestion privés"
 msgstr "Revoke private management links"
 
-#: results/admin.py:231
+#: results/admin.py:305
+#, python-format
+msgid "%(n)s clé(s) API régénérée(s) — mettez à jour l'URL MIP dans MeOS."
+msgstr "%(n)s API key(s) regenerated — update the MIP URL in MeOS."
+
+#: results/admin.py:312
+msgid "Régénérer les clés API MIP"
+msgstr "Regenerate MIP API keys"
+
+#: results/admin.py:324
+#, python-format
+msgid ""
+"%(n)s accès O'checklist régénéré(s) — mettez à jour l'application Android."
+msgstr "%(n)s O'checklist access regenerated — update the Android app."
+
+#: results/admin.py:331
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:82
+msgid "Régénérer les accès O'checklist"
+msgstr "Regenerate O'checklist access"
+
+#: results/admin.py:342
+#, python-format
+msgid "%(n)s configuration(s) MIP supprimée(s) (relais DNS et file d'attente)."
+msgstr "%(n)s MIP configuration(s) deleted (DNS relay and queue)."
+
+#: results/admin.py:349
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:91
+msgid "Supprimer la configuration MIP"
+msgstr "Delete MIP configuration"
+
+#: results/admin.py:424
+#, python-format
+msgid "Clé API régénérée pour cid=%(cid)s — mettez à jour l'URL MIP dans MeOS."
+msgstr "API key regenerated for cid=%(cid)s — update the MIP URL in MeOS."
+
+#: results/admin.py:439
+#, python-format
+msgid "Lien de gestion généré pour cid=%(cid)s."
+msgstr "Management link generated for cid=%(cid)s."
+
+#: results/admin.py:453
+#, python-format
+msgid "Accès O'checklist générés pour cid=%(cid)s."
+msgstr "O'checklist access generated for cid=%(cid)s."
+
+#: results/admin.py:468
+#, python-format
+msgid ""
+"Accès O'checklist régénérés pour cid=%(cid)s — mettez à jour l'application "
+"Android."
+msgstr ""
+"O'checklist access regenerated for cid=%(cid)s — update the Android app."
+
+#: results/admin.py:484
+#, python-format
+msgid ""
+"Configuration MIP supprimée pour cid=%(cid)s (relais DNS et file d'attente)."
+msgstr "MIP configuration deleted for cid=%(cid)s (DNS relay and queue)."
+
+#: results/admin.py:505
 #, python-format
 msgid "Compétition supprimée pour cid=%(cid)s (%(name)s)."
 msgstr "Competition deleted for cid=%(cid)s (%(name)s)."
 
-#: results/admin.py:250
+#: results/admin.py:524
 msgid "Logo de l'organisateur supprimé."
 msgstr "Organizer logo deleted."
 
-#: results/admin.py:256
+#: results/admin.py:530
 msgid "Aucun logo à supprimer."
 msgstr "No logo to delete."
 
@@ -1340,8 +1400,8 @@ msgid ""
 "effacés."
 msgstr "Race “%(name)s” deleted: results, API key and management link erased."
 
-#: results/services.py:529 results/services.py:537 results/services.py:658
-#: results/services.py:675 results/templates/results/_split_detail_row.html:2
+#: results/services.py:545 results/services.py:553 results/services.py:674
+#: results/services.py:691 results/templates/results/_split_detail_row.html:2
 #: results/templates/results/_split_detail_row.html:35
 #: results/templates/results/competitor_detail.html:74
 #: results/templates/results/competitor_detail.html:136
@@ -1354,17 +1414,17 @@ msgstr "Race “%(name)s” deleted: results, API key and management link erased
 msgid "Arrivée"
 msgstr "Finish"
 
-#: results/services.py:714
+#: results/services.py:730
 #, python-format
 msgid "au poste %(ctrls)s"
 msgstr "at control %(ctrls)s"
 
-#: results/services.py:716
+#: results/services.py:732
 #, python-format
 msgid "aux postes %(ctrls)s"
 msgstr "at controls %(ctrls)s"
 
-#: results/services.py:718
+#: results/services.py:734
 #, python-format
 msgid ""
 "%(n)s coureur a des temps négatifs %(postes)s : probable boîtier mal "
@@ -1379,11 +1439,11 @@ msgstr[1] ""
 "%(n)s runners have negative times %(postes)s: probably a poorly synchronized "
 "unit."
 
-#: results/services.py:724
+#: results/services.py:740
 msgid "Temps négatif : boîtier probablement mal synchronisé"
 msgstr "Negative time: unit probably not synchronized"
 
-#: results/services.py:728
+#: results/services.py:744
 msgid ""
 "1 coureur a un temps négatif : probable carte SI non effacée (problème "
 "d'effacement de doigts)."
@@ -1391,11 +1451,11 @@ msgstr ""
 "1 runner has a negative time: SI card probably not cleared (finger punch "
 "clearing problem)."
 
-#: results/services.py:731
+#: results/services.py:747
 msgid "Temps négatif : carte SI probablement non effacée"
 msgstr "Negative time: SI card probably not cleared"
 
-#: results/services.py:735
+#: results/services.py:751
 #, python-format
 msgid ""
 "%(n)s coureur a des temps négatifs sur des postes différents : probables "
@@ -1410,7 +1470,7 @@ msgstr[1] ""
 "%(n)s runners have negative times at different controls: SI cards probably "
 "not cleared (finger punch clearing)."
 
-#: results/services.py:741
+#: results/services.py:757
 msgid ""
 "Temps négatifs sur des postes différents : cartes SI probablement non "
 "effacées"
@@ -1460,6 +1520,98 @@ msgid ""
 msgstr ""
 "An unexpected problem occurred on the server. Please try again in a few "
 "moments."
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:3
+msgid "Régénérer la clé API ? L'ancienne URL MIP ne fonctionnera plus."
+msgstr "Regenerate the API key? The old MIP URL will stop working."
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:4
+msgid ""
+"Régénérer les accès O'checklist ? L'ancienne page et l'ancienne URL d'envoi "
+"ne fonctionneront plus."
+msgstr ""
+"Regenerate O'checklist access? The old page and upload URL will stop working."
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:5
+msgid ""
+"Supprimer la configuration MIP de cette course ? Le relais DNS et la file "
+"d'attente seront effacés."
+msgstr ""
+"Delete this race's MIP configuration? The DNS relay and queue will be erased."
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:8
+msgid "MIP et O'checklist"
+msgstr "MIP and O'checklist"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:11
+msgid "Lien de gestion"
+msgstr "Management link"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:16
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:26
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:36
+msgid "Non généré"
+msgstr "Not generated"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:21
+msgid "Page de suivi O'checklist"
+msgstr "O'checklist tracking page"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:41
+#: results/templates/results/race_manage.html:267
+msgid "URL du serveur MIP"
+msgstr "MIP server URL"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:45
+msgid "URL générique : MeOS doit envoyer les en-têtes Pwd/Competition."
+msgstr "Generic URL: MeOS must send the Pwd/Competition headers."
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:50
+msgid "Configuration MIP"
+msgstr "MIP configuration"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:53
+msgid "Personnalisée"
+msgstr "Custom"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:55
+msgid "Par défaut"
+msgstr "Default"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:57
+msgid "Ouvrir dans l'admin"
+msgstr "Open in admin"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:61
+msgid "File MIP"
+msgstr "MIP queue"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:63
+#, python-format
+msgid "%(n)s mise à jour en attente"
+msgid_plural "%(n)s mises à jour en attente"
+msgstr[0] "%(n)s update pending"
+msgstr[1] "%(n)s updates pending"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:64
+msgid "Voir la file"
+msgstr "View queue"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:72
+msgid "Générer le lien de gestion"
+msgstr "Generate management link"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:77
+msgid "Générer les accès O'checklist"
+msgstr "Generate O'checklist access"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:87
+msgid "Régénérer la clé API"
+msgstr "Regenerate API key"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:87
+msgid "Générer la clé API"
+msgstr "Generate API key"
 
 #: results/templates/admin/results/competitionconfig/change_list.html:9
 #: results/tests/test_i18n.py:438
@@ -3493,10 +3645,6 @@ msgstr "Tracking page"
 #: results/templates/results/race_manage.html:262
 msgid "URL courte, à saisir dans l'application O'checklist."
 msgstr "Short URL to enter in the O'checklist app."
-
-#: results/templates/results/race_manage.html:267
-msgid "URL du serveur MIP"
-msgstr "MIP server URL"
 
 #: results/templates/results/race_manage.html:278
 msgid ""

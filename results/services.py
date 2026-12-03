@@ -194,6 +194,22 @@ def regenerate_manage_token(config):
     return config.manage_token
 
 
+def ensure_manage_token(config):
+    """Garantit qu'une course possède un lien de gestion privé.
+
+    Les configurations créées directement dans l'admin (ou importées de
+    MeOS) peuvent avoir un jeton vide : on le génère à la demande.
+    """
+    if not getattr(config, 'manage_token', None):
+        config.manage_token = generate_race_secret()
+        config.save(update_fields=['manage_token'])
+        logger.info(
+            "ensure_manage_token: lien de gestion généré pour cid=%s",
+            config.cid,
+        )
+    return config.manage_token
+
+
 def ensure_ochecklist_credentials(config):
     """Garantit qu'une course possède un jeton de page et un code d'envoi.
 

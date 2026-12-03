@@ -1,14 +1,28 @@
+import logging
+
 from django import forms
 from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
 from django.db import connection
 from django.http import HttpResponseRedirect
 from django.urls import reverse
+from django.utils.decorators import method_decorator
 from django.utils.html import format_html
 from django.utils.translation import gettext, gettext_lazy
+from django.views.decorators.csrf import csrf_protect
+
+from meosmip import services as mip_services
+from meosmip.models import MipRaceConfig, MipUpdate
 
 from .forms import validate_org_logo
 from .models import CompetitionConfig, MeosTutorial, Mopcompetition
-from .services import delete_org_logo, save_org_logo
+from .services import (
+    delete_org_logo, ensure_manage_token, ensure_ochecklist_credentials,
+    regenerate_api_key, regenerate_ochecklist_credentials, save_org_logo,
+)
+from .utils import absolute_url, generate_ochecklist_code, generate_race_secret
+
+logger = logging.getLogger(__name__)
 
 MEOS_TABLES = [
     'mopRadio', 'mopClassControl', 'mopTeamMember',
@@ -46,6 +60,13 @@ class CompetitionConfigAdminForm(forms.ModelForm):
         validators=[validate_org_logo],
         help_text=gettext_lazy("SVG, PNG ou JPEG — 2 Mo maximum."),
     )
+    mip_relay_dns = forms.BooleanField(
+        label=gettext_lazy("relayer les DNS"),
+        required=False,
+        help_text=gettext_lazy(
+            "Relayer les statuts DNS de l'atelier de départ vers MeOS"
+        ),
+    )
 
     class Meta:
         model = CompetitionConfig
@@ -54,11 +75,15 @@ class CompetitionConfigAdminForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._competition = None
+        self._mip_relay_dns = False
         cid = getattr(self.instance, 'cid', None)
         if cid is not None:
             self._competition = (
                 Mopcompetition.objects.filter(cid=cid, id=1).first()
             )
+            mip_config = mip_services.get_race_config(cid)
+            self._mip_relay_dns = bool(mip_config.relay_dns)
+            self.initial.setdefault('mip_relay_dns', self._mip_relay_dns)
         if self._competition is not None:
             self.initial.setdefault(
                 'homepage', self._competition.homepage or '',
@@ -114,6 +139,32 @@ class CompetitionConfigAdminForm(forms.ModelForm):
         if 'logo' in changes and old_logo:
             delete_org_logo(old_logo)
 
+    def save_mip_config(self):
+        """Reporte le relais DNS du formulaire sur ``MipRaceConfig``.
+
+        Le formulaire inline du changelist ne porte pas ce champ : on ne
+        touche à la configuration MIP que lorsqu'il est réellement présent.
+        """
+        cleaned = getattr(self, 'cleaned_data', None)
+        if not cleaned or 'mip_relay_dns' not in cleaned:
+            return
+        cid = getattr(self.instance, 'cid', None)
+        if cid is None:
+            return
+
+        enabled = bool(cleaned['mip_relay_dns'])
+        if enabled == self._mip_relay_dns:
+            return
+
+        mip_services.set_relay_dns(cid, enabled)
+        try:
+            from meosmip.relay import on_relay_dns_toggled
+            on_relay_dns_toggled(cid, enabled)
+        except Exception:
+            logger.exception(
+                "admin: relais DNS MIP en échec pour cid=%s", cid,
+            )
+
 
 def _competition_name(cid):
     with connection.cursor() as cur:
@@ -145,12 +196,16 @@ class CompetitionConfigAdmin(admin.ModelAdmin):
         (gettext_lazy("Accès MeOS"), {
             'fields': (
                 'api_key', 'manage_token', 'ochecklist_token',
-                'ochecklist_code', 'created_at',
+                'ochecklist_code', 'mip_relay_dns', 'created_at',
             ),
         }),
     )
 
     def save_model(self, request, obj, form, change):
+        # Une course créée directement dans l'admin doit avoir des accès
+        # utilisables immédiatement (URL MIP secrète, gestion, O'checklist).
+        if not change:
+            self._generate_missing_credentials(obj)
         super().save_model(request, obj, form, change)
         # Le formulaire porte livelox/logo, absents du modèle CompetitionConfig.
         # Le formulaire inline du changelist (list_editable) est généré par
@@ -158,6 +213,27 @@ class CompetitionConfigAdmin(admin.ModelAdmin):
         save_race_info = getattr(form, 'save_competition_fields', None)
         if save_race_info is not None:
             save_race_info()
+        save_mip = getattr(form, 'save_mip_config', None)
+        if save_mip is not None:
+            try:
+                save_mip()
+            except Exception:
+                logger.exception(
+                    "admin: configuration MIP non enregistrée pour cid=%s",
+                    getattr(obj, 'cid', '?'),
+                )
+
+    @staticmethod
+    def _generate_missing_credentials(obj):
+        """Complète les secrets absents d'une course créée dans l'admin."""
+        if not getattr(obj, 'api_key', None):
+            obj.api_key = generate_race_secret()
+        if not getattr(obj, 'manage_token', None):
+            obj.manage_token = generate_race_secret()
+        if not getattr(obj, 'ochecklist_token', None):
+            obj.ochecklist_token = generate_race_secret()
+        if not getattr(obj, 'ochecklist_code', None):
+            obj.ochecklist_code = generate_ochecklist_code()
 
     def get_queryset(self, request):
         existing = {c.cid for c in CompetitionConfig.objects.all()}
@@ -189,7 +265,12 @@ class CompetitionConfigAdmin(admin.ModelAdmin):
     _date.short_description = gettext_lazy("Date")
     _date.admin_order_field = 'cid'
 
-    actions = ['revoke_manage_links']
+    actions = [
+        'revoke_manage_links',
+        'regenerate_api_keys',
+        'regenerate_ochecklist_access',
+        'delete_mip_config',
+    ]
 
     def revoke_manage_links(self, request, queryset):
         """Révoque les liens de gestion privés (jeton supprimé).
@@ -214,17 +295,213 @@ class CompetitionConfigAdmin(admin.ModelAdmin):
         "Révoquer les liens de gestion privés"
     )
 
+    def regenerate_api_keys(self, request, queryset):
+        """Génère une nouvelle clé API (donc une nouvelle URL MIP)."""
+        count = 0
+        for config in queryset:
+            regenerate_api_key(config)
+            count += 1
+        self.message_user(
+            request,
+            gettext(
+                "%(n)s clé(s) API régénérée(s) — mettez à jour l'URL MIP "
+                "dans MeOS."
+            ) % {"n": count},
+            level=messages.WARNING,
+        )
+
+    regenerate_api_keys.short_description = gettext_lazy(
+        "Régénérer les clés API MIP"
+    )
+
+    def regenerate_ochecklist_access(self, request, queryset):
+        """Génère un nouveau jeton de page et un nouveau code d'envoi."""
+        count = 0
+        for config in queryset:
+            regenerate_ochecklist_credentials(config)
+            count += 1
+        self.message_user(
+            request,
+            gettext(
+                "%(n)s accès O'checklist régénéré(s) — mettez à jour "
+                "l'application Android."
+            ) % {"n": count},
+            level=messages.WARNING,
+        )
+
+    regenerate_ochecklist_access.short_description = gettext_lazy(
+        "Régénérer les accès O'checklist"
+    )
+
+    def delete_mip_config(self, request, queryset):
+        """Supprime la configuration MIP et la file d'attente des courses."""
+        cids = list(queryset.values_list('cid', flat=True))
+        for cid in cids:
+            mip_services.delete_race_data(cid)
+        self.message_user(
+            request,
+            gettext(
+                "%(n)s configuration(s) MIP supprimée(s) "
+                "(relais DNS et file d'attente)."
+            ) % {"n": len(cids)},
+            level=messages.WARNING,
+        )
+
+    delete_mip_config.short_description = gettext_lazy(
+        "Supprimer la configuration MIP"
+    )
+
     def has_delete_permission(self, request, obj=None):
         return False
 
+    def _mip_context(self, request, obj):
+        """Liens et état MIP/O'checklist affichés sur la fiche admin."""
+        cid = obj.cid
+        manage_token = getattr(obj, 'manage_token', None)
+        ochecklist_token = getattr(obj, 'ochecklist_token', None)
+        ochecklist_code = getattr(obj, 'ochecklist_code', None)
+        if getattr(obj, 'api_key', None):
+            mip_path = reverse(
+                'meosmip:updates_key', kwargs={'api_key': obj.api_key},
+            )
+        else:
+            mip_path = reverse('meosmip:updates')
+        return {
+            'show_mip_panel': True,
+            'mip_url': absolute_url(request, mip_path),
+            'mip_has_key': bool(getattr(obj, 'api_key', None)),
+            'mip_config': MipRaceConfig.objects.filter(cid=cid).first(),
+            'mip_pending_count': MipUpdate.objects.filter(
+                cid=cid, delivered_at__isnull=True,
+            ).count(),
+            'mip_config_admin_url': (
+                reverse('admin:meosmip_mipraceconfig_changelist')
+                + f'?q={cid}'
+            ),
+            'mip_updates_admin_url': (
+                reverse('admin:meosmip_mipupdate_changelist')
+                + f'?cid__exact={cid}'
+            ),
+            'manage_url': (
+                absolute_url(
+                    request,
+                    reverse(
+                        'results:race_manage',
+                        kwargs={'token': manage_token},
+                    ),
+                ) if manage_token else ''
+            ),
+            'ochecklist_url': (
+                absolute_url(
+                    request,
+                    reverse(
+                        'ochecklist_race_home',
+                        kwargs={'token': ochecklist_token},
+                    ),
+                ) if ochecklist_token else ''
+            ),
+            'ochecklist_update_url': (
+                absolute_url(
+                    request,
+                    reverse(
+                        'ochecklist_update',
+                        kwargs={'code': ochecklist_code},
+                    ),
+                ) if ochecklist_code else ''
+            ),
+        }
+
+    @method_decorator(csrf_protect)
     def changeform_view(self, request, object_id=None, form_url='', extra_context=None):
         obj = self.get_object(request, object_id) if object_id else None
+        if request.method == 'POST' and obj:
+            # Les actions maison court-circuitent _changeform_view() : on
+            # reproduit ici le contrôle de permission d'édition de l'admin.
+            if not self.has_change_permission(request, obj):
+                raise PermissionDenied
+            if '_regenerate_api_key' in request.POST:
+                regenerate_api_key(obj)
+                self.message_user(
+                    request,
+                    gettext(
+                        "Clé API régénérée pour cid=%(cid)s — mettez à jour "
+                        "l'URL MIP dans MeOS."
+                    ) % {"cid": obj.cid},
+                    level=messages.WARNING,
+                )
+                return HttpResponseRedirect(
+                    reverse(
+                        'admin:results_competitionconfig_change',
+                        args=[obj.pk],
+                    )
+                )
+            if '_generate_manage_token' in request.POST:
+                ensure_manage_token(obj)
+                self.message_user(
+                    request,
+                    gettext("Lien de gestion généré pour cid=%(cid)s.")
+                    % {"cid": obj.cid},
+                    level=messages.SUCCESS,
+                )
+                return HttpResponseRedirect(
+                    reverse(
+                        'admin:results_competitionconfig_change',
+                        args=[obj.pk],
+                    )
+                )
+            if '_generate_ochecklist' in request.POST:
+                ensure_ochecklist_credentials(obj)
+                self.message_user(
+                    request,
+                    gettext("Accès O'checklist générés pour cid=%(cid)s.")
+                    % {"cid": obj.cid},
+                    level=messages.SUCCESS,
+                )
+                return HttpResponseRedirect(
+                    reverse(
+                        'admin:results_competitionconfig_change',
+                        args=[obj.pk],
+                    )
+                )
+            if '_regenerate_ochecklist' in request.POST:
+                regenerate_ochecklist_credentials(obj)
+                self.message_user(
+                    request,
+                    gettext(
+                        "Accès O'checklist régénérés pour cid=%(cid)s — "
+                        "mettez à jour l'application Android."
+                    ) % {"cid": obj.cid},
+                    level=messages.WARNING,
+                )
+                return HttpResponseRedirect(
+                    reverse(
+                        'admin:results_competitionconfig_change',
+                        args=[obj.pk],
+                    )
+                )
+            if '_delete_mip_config' in request.POST:
+                mip_services.delete_race_data(obj.cid)
+                self.message_user(
+                    request,
+                    gettext(
+                        "Configuration MIP supprimée pour cid=%(cid)s "
+                        "(relais DNS et file d'attente)."
+                    ) % {"cid": obj.cid},
+                    level=messages.WARNING,
+                )
+                return HttpResponseRedirect(
+                    reverse(
+                        'admin:results_competitionconfig_change',
+                        args=[obj.pk],
+                    )
+                )
         if request.method == 'POST' and '_delete_mop_data' in request.POST and obj:
             cid = obj.cid
             name = _competition_name(cid)
             with connection.cursor() as cur:
                 for table in MEOS_TABLES:
                     cur.execute(f"DELETE FROM `{table}` WHERE cid = %s", [cid])
+            mip_services.delete_race_data(cid)
             CompetitionConfig.objects.filter(cid=cid).delete()
             self.message_user(
                 request,
@@ -270,6 +547,7 @@ class CompetitionConfigAdmin(admin.ModelAdmin):
             extra_context['competition_logo'] = (
                 (competition.logo or '') if competition else ''
             )
+            extra_context.update(self._mip_context(request, obj))
         return super().changeform_view(request, object_id, form_url, extra_context)
 
 
