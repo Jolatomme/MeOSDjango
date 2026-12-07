@@ -3990,3 +3990,84 @@ msgstr "Abmelden"
 
 #~ msgid "coureur"
 #~ msgstr "Läufer"
+
+msgid "Graphe des postes"
+msgstr "Kontrollkarte"
+
+msgid "Temps perdus"
+msgstr "Verlorene Zeit"
+
+msgid "Efficacité"
+msgstr "Effizienz"
+
+msgid "Trier par"
+msgstr "Sortieren nach"
+
+msgid "Score (classement)"
+msgstr "Punkte (Platzierung)"
+
+msgid "Temps perdu cumulé"
+msgstr "Kumulierter Zeitverlust"
+
+msgid "Légende"
+msgstr "Legende"
+
+msgid "meilleur"
+msgstr "Beste"
+
+msgid "seul sur le déroulé"
+msgstr "einziger Läufer auf diesem Abschnitt"
+
+msgid "non parcouru"
+msgstr "nicht gelaufen"
+
+msgid "Perte cumulée"
+msgstr "Kum. Verlust"
+
+msgid "Déroulé"
+msgstr "Abschnitt (Start→Ziel)"
+
+msgid "Meilleur temps"
+msgstr "Bestzeit"
+
+msgid "médian"
+msgstr "Median"
+
+msgid "Points / min"
+msgstr "Punkte / min"
+
+msgid "rang"
+msgstr "Rang"
+
+msgid "Déroulé non parcouru"
+msgstr "Von diesem Läufer nicht gelaufener Abschnitt"
+
+msgid "Seul coureur sur ce déroulé : pas de temps de référence"
+msgstr "Einziger Läufer auf diesem Abschnitt: keine Referenzzeit"
+
+msgid "Graphe des postes parcourus"
+msgstr "Karte der gelaufenen Kontrollen"
+
+msgid "Chaque colonne est un déroulé (poste de départ → poste d'arrivée) réellement parcouru. La valeur d'une cellule est le temps perdu en secondes par rapport au meilleur temps de ce déroulé ; aucune comparaison de temps brut n'est faite entre déroulés différents. Les déroulés parcourus par un seul coureur affichent leur temps brut sans référence."
+msgstr "Jede Spalte ist ein tatsächlich gelaufener Abschnitt (Start- → Zielposten). Eine Zelle zeigt den Zeitverlust in Sekunden gegenüber der Bestzeit dieses Abschnitts; Rohzeiten verschiedener Abschnitte werden nie verglichen. Abschnitte, die nur ein Läufer absolviert hat, zeigen ihre Rohzeit ohne Referenz."
+
+msgid "Arcs = déroulés réellement parcourus par au moins un coureur (un tronçon parcouru dans les deux sens forme deux arcs). L'épaisseur d'un arc est proportionnelle au nombre de coureurs l'ayant parcouru ; le libellé indique le meilleur temps et le temps médian. Cliquez sur un arc pour ouvrir la heatmap des temps perdus sur ce tronçon."
+msgstr "Pfeile = tatsächlich von mindestens einem Läufer gelaufene Abschnitte (in beiden Richtungen gelaufen = zwei Pfeile). Die Pfeildicke ist proportional zur Läuferzahl; die Beschriftung zeigt Best- und Medianzeit. Klick auf einen Pfeil öffnet die Zeitverlust-Heatmap für diesen Abschnitt."
+
+msgid "Classement de la course au score (points décroissants, puis temps) avec le rapport points/temps en points par minute, métrique indépendante de l'ordre dans lequel les postes ont été visités."
+msgstr "Wertungslauf-Platzierung (Punkte absteigend, dann Zeit) mit dem Verhältnis Punkte/Zeit in Punkten pro Minute, eine Metrik unabhängig von der Reihenfolge der angelaufenen Posten."
+
+msgid "{{ n }} coureur"
+msgid_plural "{{ n }} coureurs"
+msgstr[0] "{{ n }} Läufer"
+msgstr[1] "{{ n }} Läufer"
+
+msgid "{{ n }} poste"
+msgid_plural "{{ n }} postes"
+msgstr[0] "{{ n }} Posten"
+msgstr[1] "{{ n }} Posten"
+
+msgid "{{ n }} déroulé"
+msgid_plural "{{ n }} déroulés"
+msgstr[0] "{{ n }} Abschnitt"
+msgstr[1] "{{ n }} Abschnitte"

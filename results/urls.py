@@ -47,6 +47,10 @@ urlpatterns = [
     path('competition/<int:cid>/class/<str:class_id>/duel/',                views.duel_analysis,           name='duel'),
     path('competition/<int:cid>/class/<str:class_id>/recapitulatif/',       views.recapitulatif_analysis,  name='recapitulatif'),
     path('competition/<int:cid>/class/<str:class_id>/recapitulatif/csv/',   views.recapitulatif_csv,       name='recapitulatif_csv'),
+    # Analyses course au score (rogaining) — affichées à la place des analyses linéaires
+    path('competition/<int:cid>/class/<str:class_id>/score-graph/',         views.score_graph_analysis,    name='score_graph'),
+    path('competition/<int:cid>/class/<str:class_id>/score-heatmap/',       views.score_heatmap_analysis,  name='score_heatmap'),
+    path('competition/<int:cid>/class/<str:class_id>/score-efficiency/',    views.score_efficiency_analysis, name='score_efficiency'),
 
     # ── Circuits ───────────────────────────────────────────────────────────
     # course_hash : hash MD5 tronqué 8 chars (ex. 'abc12345')
@@ -62,6 +66,10 @@ urlpatterns = [
     path('competition/<int:cid>/course/<str:class_id>/duel/',               views.duel_analysis,           name='course_duel'),
     path('competition/<int:cid>/course/<str:class_id>/recapitulatif/',      views.recapitulatif_analysis,  name='course_recapitulatif'),
     path('competition/<int:cid>/course/<str:class_id>/recapitulatif/csv/',  views.recapitulatif_csv,       name='course_recapitulatif_csv'),
+    # Analyses course au score (rogaining) — affichées à la place des analyses linéaires
+    path('competition/<int:cid>/course/<str:class_id>/score-graph/',       views.score_graph_analysis,    name='course_score_graph'),
+    path('competition/<int:cid>/course/<str:class_id>/score-heatmap/',     views.score_heatmap_analysis,  name='course_score_heatmap'),
+    path('competition/<int:cid>/course/<str:class_id>/score-efficiency/',  views.score_efficiency_analysis, name='course_score_efficiency'),
 
     # ── Concurrent / Organisation ──────────────────────────────────────────
     path('competition/<int:cid>/competitor/<int:competitor_id>/', views.competitor_detail, name='competitor_detail'),

@@ -3908,3 +3908,84 @@ msgstr "Log out"
 
 #~ msgid "coureur"
 #~ msgstr "runner"
+
+msgid "Graphe des postes"
+msgstr "Control map"
+
+msgid "Temps perdus"
+msgstr "Lost time"
+
+msgid "Efficacité"
+msgstr "Efficiency"
+
+msgid "Trier par"
+msgstr "Sort by"
+
+msgid "Score (classement)"
+msgstr "Score (ranking)"
+
+msgid "Temps perdu cumulé"
+msgstr "Cumulative lost time"
+
+msgid "Légende"
+msgstr "Legend"
+
+msgid "meilleur"
+msgstr "best"
+
+msgid "seul sur le déroulé"
+msgstr "only runner on this leg"
+
+msgid "non parcouru"
+msgstr "not run"
+
+msgid "Perte cumulée"
+msgstr "Cumul. loss"
+
+msgid "Déroulé"
+msgstr "Leg (start→finish)"
+
+msgid "Meilleur temps"
+msgstr "Best time"
+
+msgid "médian"
+msgstr "median"
+
+msgid "Points / min"
+msgstr "Points / min"
+
+msgid "rang"
+msgstr "rank"
+
+msgid "Déroulé non parcouru"
+msgstr "Leg not run by this runner"
+
+msgid "Seul coureur sur ce déroulé : pas de temps de référence"
+msgstr "Only runner on this leg: no reference time"
+
+msgid "Graphe des postes parcourus"
+msgstr "Map of run controls"
+
+msgid "Chaque colonne est un déroulé (poste de départ → poste d'arrivée) réellement parcouru. La valeur d'une cellule est le temps perdu en secondes par rapport au meilleur temps de ce déroulé ; aucune comparaison de temps brut n'est faite entre déroulés différents. Les déroulés parcourus par un seul coureur affichent leur temps brut sans référence."
+msgstr "Each column is a leg (start control → finish control) actually run. A cell shows the seconds lost against the best time of that leg; raw times are never compared across different legs. Legs run by a single runner show their raw time without a reference."
+
+msgid "Arcs = déroulés réellement parcourus par au moins un coureur (un tronçon parcouru dans les deux sens forme deux arcs). L'épaisseur d'un arc est proportionnelle au nombre de coureurs l'ayant parcouru ; le libellé indique le meilleur temps et le temps médian. Cliquez sur un arc pour ouvrir la heatmap des temps perdus sur ce tronçon."
+msgstr "Arcs = legs actually run by at least one runner (a section run in both directions forms two arcs). Arc thickness is proportional to the number of runners; the label shows best and median time. Click an arc to open the lost-time heatmap for that section."
+
+msgid "Classement de la course au score (points décroissants, puis temps) avec le rapport points/temps en points par minute, métrique indépendante de l'ordre dans lequel les postes ont été visités."
+msgstr "Score-race ranking (points descending, then time) with the points/time ratio in points per minute, a metric independent of the order in which controls were visited."
+
+msgid "{{ n }} coureur"
+msgid_plural "{{ n }} coureurs"
+msgstr[0] "{{ n }} runner"
+msgstr[1] "{{ n }} runners"
+
+msgid "{{ n }} poste"
+msgid_plural "{{ n }} postes"
+msgstr[0] "{{ n }} control"
+msgstr[1] "{{ n }} controls"
+
+msgid "{{ n }} déroulé"
+msgid_plural "{{ n }} déroulés"
+msgstr[0] "{{ n }} leg"
+msgstr[1] "{{ n }} legs"

@@ -3930,3 +3930,84 @@ msgstr "Logga ut"
 
 #~ msgid "coureur"
 #~ msgstr "tävlande"
+
+msgid "Graphe des postes"
+msgstr "Kontrollkarta"
+
+msgid "Temps perdus"
+msgstr "Förlorad tid"
+
+msgid "Efficacité"
+msgstr "Effektivitet"
+
+msgid "Trier par"
+msgstr "Sortera efter"
+
+msgid "Score (classement)"
+msgstr "Poäng (placering)"
+
+msgid "Temps perdu cumulé"
+msgstr "Sammanlagd förlorad tid"
+
+msgid "Légende"
+msgstr "Teckenförklaring"
+
+msgid "meilleur"
+msgstr "bästa"
+
+msgid "seul sur le déroulé"
+msgstr "enda löparen på detta sträcka"
+
+msgid "non parcouru"
+msgstr "ej genomlupen"
+
+msgid "Perte cumulée"
+msgstr "Sammanl. förlust"
+
+msgid "Déroulé"
+msgstr "Sträcka (start→mål)"
+
+msgid "Meilleur temps"
+msgstr "Bästa tid"
+
+msgid "médian"
+msgstr "median"
+
+msgid "Points / min"
+msgstr "Poäng / min"
+
+msgid "rang"
+msgstr "plats"
+
+msgid "Déroulé non parcouru"
+msgstr "Sträcka ej sprungen av denna löpare"
+
+msgid "Seul coureur sur ce déroulé : pas de temps de référence"
+msgstr "Enda löparen på sträckan: ingen referenstid"
+
+msgid "Graphe des postes parcourus"
+msgstr "Karta över sprungna kontroller"
+
+msgid "Chaque colonne est un déroulé (poste de départ → poste d'arrivée) réellement parcouru. La valeur d'une cellule est le temps perdu en secondes par rapport au meilleur temps de ce déroulé ; aucune comparaison de temps brut n'est faite entre déroulés différents. Les déroulés parcourus par un seul coureur affichent leur temps brut sans référence."
+msgstr "Varje kolumn är en sträcka (startkontroll → målkontroll) som faktiskt sprungits. En cell visar förlorade sekunder mot bästa tid på sträckan; råa tider jämförs aldrig mellan olika sträckor. Sträckor som bara en löpare sprungit visar sin råtid utan referens."
+
+msgid "Arcs = déroulés réellement parcourus par au moins un coureur (un tronçon parcouru dans les deux sens forme deux arcs). L'épaisseur d'un arc est proportionnelle au nombre de coureurs l'ayant parcouru ; le libellé indique le meilleur temps et le temps médian. Cliquez sur un arc pour ouvrir la heatmap des temps perdus sur ce tronçon."
+msgstr "Bågar = sträckor som faktiskt sprungits av minst en löpare (i båda riktningar = två bågar). Bågens tjocklek är proportionell mot antalet löpare; etiketten visar bästa tid och mediantid. Klicka på en båge för att öppna heatmapen över förlorad tid för sträckan."
+
+msgid "Classement de la course au score (points décroissants, puis temps) avec le rapport points/temps en points par minute, métrique indépendante de l'ordre dans lequel les postes ont été visités."
+msgstr "Placering i poänglopp (poäng fallande, sedan tid) med förhållandet poäng/tid i poäng per minut, ett mått oberoende av i vilken ordning kontrollerna togs."
+
+msgid "{{ n }} coureur"
+msgid_plural "{{ n }} coureurs"
+msgstr[0] "{{ n }} löpare"
+msgstr[1] "{{ n }} löpare"
+
+msgid "{{ n }} poste"
+msgid_plural "{{ n }} postes"
+msgstr[0] "{{ n }} kontroll"
+msgstr[1] "{{ n }} kontroller"
+
+msgid "{{ n }} déroulé"
+msgid_plural "{{ n }} déroulés"
+msgstr[0] "{{ n }} sträcka"
+msgstr[1] "{{ n }} sträckor"
