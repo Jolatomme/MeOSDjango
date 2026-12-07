@@ -278,3 +278,41 @@
     font-family: var(--font-display); font-size: .85rem;
     margin-bottom: .2rem; white-space: nowrap;
   }
+
+/* ── Course au score : heatmap des temps perdus par déroulé ──────────────
+   Paliers du vert vers le rouge (dixièmes de seconde perdus). */
+.score-heatmap .hm-cell { min-width: 4.2rem; font-variant-numeric: tabular-nums; }
+.score-heatmap .hm-best { background: #1e7e34; color: #fff; font-weight: 600; }
+.score-heatmap .hm-0    { background: #a8d5a2; color: #10240f; }
+.score-heatmap .hm-1    { background: #ffe08a; color: #4a3800; }
+.score-heatmap .hm-2    { background: #ffb347; color: #4a2600; }
+.score-heatmap .hm-3    { background: #e5484d; color: #fff; }
+.score-heatmap .hm-solo { background: #cfe2ff; color: #0a3a75; font-style: italic; }
+.score-heatmap .hm-miss { background: transparent; color: var(--co-text-muted); }
+.score-heatmap .hm-na   { background: #e9ecef; color: var(--co-text-muted); }
+.score-heatmap .hm-legend {
+  display: inline-block; padding: .1rem .5rem; border-radius: .35rem;
+  font-size: .78rem; white-space: nowrap;
+}
+.score-heatmap .score-leg-col { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; max-width: 9rem; }
+.score-heatmap .score-leg-stats { font-size: .72rem; color: var(--co-text-muted); white-space: nowrap; }
+.score-heatmap .score-leg-highlight { outline: 2px solid var(--co-gold); outline-offset: -2px; }
+
+/* ── Course au score : graphe des postes (SVG) ─────────────────────────── */
+.score-graph-svg { max-width: 100%; height: auto; }
+.score-graph-node-circle { fill: var(--co-card-bg, #fff); stroke: var(--co-gold); stroke-width: 2.5; }
+.score-graph-node-start .score-graph-node-circle,
+.score-graph-node-finish .score-graph-node-circle { fill: var(--co-gold); }
+.score-graph-node-label { font-size: 12px; pointer-events: none; fill: var(--co-text, #212529); }
+.score-graph-node-start .score-graph-node-label,
+.score-graph-node-finish .score-graph-node-label { fill: #fff; font-weight: 700; }
+.score-graph-edge-path {
+  fill: none; stroke: #6c8ebf; stroke-opacity: .85; cursor: pointer;
+}
+.score-graph-edge:hover .score-graph-edge-path,
+.score-graph-edge:focus .score-graph-edge-path { stroke: var(--co-gold); stroke-opacity: 1; }
+.score-graph-arrow { fill: #6c8ebf; }
+.score-graph-edge-label {
+  font-size: 11px; fill: var(--co-text-muted); pointer-events: none;
+  paint-order: stroke; stroke: var(--co-card-bg, #fff); stroke-width: 3px;
+}

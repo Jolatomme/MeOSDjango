@@ -1,0 +1,127 @@
+{% extends "results/base.html" %}
+{% load i18n %}
+{% load static %}
+{% block title %}{% translate "Temps perdus" %} — {{ cls.name }} — {{ SITE_NAME }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'results/css/analysis.css' %}">{% endblock %}
+
+{% block page_header %}
+<div class="co-page-header">
+  <div class="container">
+    <nav aria-label="breadcrumb" class="co-breadcrumb">
+      <ol class="breadcrumb mb-2 small">
+        <li class="breadcrumb-item"><a href="{% url 'results:home' %}">{% translate "Accueil" %}</a></li>
+        <li class="breadcrumb-item">
+          <a href="{% url 'results:competition_detail' competition.cid %}">{{ competition.name }}</a>
+        </li>
+        <li class="breadcrumb-item">
+          <a href="{% if course %}{% url 'results:course_results' competition.cid course.hash %}{% else %}{% url 'results:class_results' competition.cid cls.name %}{% endif %}">{% if course %}{{ course.display_name }}{% else %}{{ cls.name }}{% endif %}</a>
+        </li>
+        <li class="breadcrumb-item active">{% translate "Temps perdus" %}</li>
+      </ol>
+    </nav>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h1>
+          <i class="bi bi-grid-3x3-gap-fill me-2 opacity-75" style="color:var(--co-gold)"></i>{% translate "Temps perdus" %}
+        </h1>
+        {% if course %}
+        <div class="opacity-75 small mt-1">{{ course.display_name }} — {{ competition.name }}</div>
+        {% else %}
+        <div class="opacity-75 small mt-1">{{ cls.name }} — {{ competition.name }}</div>
+        {% endif %}
+      </div>
+      {% if not no_data %}
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="badge bg-light text-dark fs-6">{% blocktranslate count n=n_runners %}{{ n }} coureur{% plural %}{{ n }} coureurs{% endblocktranslate %}</span>
+        <span class="badge bg-light text-dark fs-6">{% blocktranslate count n=n_legs %}{{ n }} déroulé{% plural %}{{ n }} déroulés{% endblocktranslate %}</span>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% include 'results/analysis_tabs.html' %}
+{% endblock %}
+
+{% block content %}
+
+{% if no_data %}
+<div class="co-card text-center p-5 text-muted">
+  <i class="bi bi-grid-3x3-gap-fill fs-1 d-block mb-3 opacity-25"></i>
+  {% translate "Pas assez de données pour cette analyse." %}
+</div>
+{% else %}
+
+<div class="co-card mb-3">
+  <div class="p-3 small text-muted">
+    {% translate "Chaque colonne est un déroulé (poste de départ → poste d'arrivée) réellement parcouru. La valeur d'une cellule est le temps perdu en secondes par rapport au meilleur temps de ce déroulé ; aucune comparaison de temps brut n'est faite entre déroulés différents. Les déroulés parcourus par un seul coureur affichent leur temps brut sans référence." %}
+  </div>
+  <div class="p-3 pt-0 d-flex gap-3 align-items-center flex-wrap">
+    <div>
+      <label class="form-label mb-1 small fw-bold text-muted">{% translate "Trier par" %}</label>
+      <div class="d-flex gap-2">
+        <a class="btn btn-sm {% if tri == 'score' %}btn-success active{% else %}btn-outline-secondary{% endif %}"
+           href="?tri=score">{% translate "Score (classement)" %}</a>
+        <a class="btn btn-sm {% if tri == 'perte' %}btn-success active{% else %}btn-outline-secondary{% endif %}"
+           href="?tri=perte">{% translate "Temps perdu cumulé" %}</a>
+      </div>
+    </div>
+    <div class="d-flex gap-2 align-items-center flex-wrap ms-auto">
+      <span class="small text-muted">{% translate "Légende" %} :</span>
+      <span class="hm-legend hm-best">★ {% translate "meilleur" %}</span>
+      <span class="hm-legend hm-0">0–10 s</span>
+      <span class="hm-legend hm-1">10–30 s</span>
+      <span class="hm-legend hm-2">30 s–1 min</span>
+      <span class="hm-legend hm-3">&gt; 1 min</span>
+      <span class="hm-legend hm-solo">{% translate "seul sur le déroulé" %}</span>
+      <span class="hm-legend hm-miss">{% translate "non parcouru" %}</span>
+    </div>
+  </div>
+</div>
+
+<div class="co-card mb-4">
+  <div class="table-responsive">
+    <table class="results-table analysis-table score-heatmap">
+      <thead>
+        <tr>
+          <th rowspan="2">#</th>
+          <th rowspan="2">{% translate "Coureur" %}</th>
+          <th rowspan="2" class="text-end">{% translate "Points" %}</th>
+          <th rowspan="2" class="text-end">{% translate "Temps" %}</th>
+          <th rowspan="2" class="text-end">{% translate "Perte cumulée" %}</th>
+          {% for col in columns %}
+          <th class="text-center score-leg-col {% if col.key_str == highlight_leg %}score-leg-highlight{% endif %}"
+              title="{% translate 'Déroulé' %} {{ col.label }} — {% blocktranslate count n=col.n %}{{ n }} coureur{% plural %}{{ n }} coureurs{% endblocktranslate %}">
+            {{ col.label }}
+          </th>
+          {% endfor %}
+        </tr>
+        <tr>
+          {% for col in columns %}
+          <th class="text-center small fw-normal score-leg-stats {% if col.key_str == highlight_leg %}score-leg-highlight{% endif %}"
+              title="{% translate 'Meilleur temps' %}: {{ col.best_fmt }} — {% translate 'médian' %}: {{ col.median_fmt }}">
+            ★ {{ col.best_fmt }} · {{ col.n }}
+          </th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td class="text-muted">{{ forloop.counter }}</td>
+          <td>{{ row.name }}</td>
+          <td class="text-end">{{ row.score }}</td>
+          <td class="text-end">{{ row.rt_fmt }}</td>
+          <td class="text-end">{{ row.total_loss_fmt }}</td>
+          {% for cell in row.cells %}
+          <td class="text-center hm-cell {{ cell.cls }}"
+              title="{{ cell.title }}">{{ cell.text }}</td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endif %}
+{% endblock %}
