@@ -3992,3 +3992,6 @@ msgstr[1] "{{ n }} legs"
 
 msgid "Pénalité"
 msgstr "Penalty"
+
+msgid "Classer les coureurs par points puis par temps en cas d'égalité. Repli uniquement : si le MOP envoie usescore=\"true\" sur une catégorie, c'est cette valeur qui fait foi."
+msgstr "Rank runners by points, then by time on ties. Fallback only: when the MOP sends usescore=\"true\" on a class, that value is authoritative."

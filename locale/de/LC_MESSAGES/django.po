@@ -4074,3 +4074,6 @@ msgstr[1] "{{ n }} Abschnitte"
 
 msgid "Pénalité"
 msgstr "Strafe"
+
+msgid "Classer les coureurs par points puis par temps en cas d'égalité. Repli uniquement : si le MOP envoie usescore=\"true\" sur une catégorie, c'est cette valeur qui fait foi."
+msgstr "Läufer nach Punkten, bei Gleichstand nach Zeit sortieren. Nur Rückfall: sendet das MOP usescore=\"true\" für eine Kategorie, gilt dieser Wert."

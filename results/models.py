@@ -310,7 +310,11 @@ class CompetitionConfig(models.Model):
     score_race = models.BooleanField(
         default=False,
         verbose_name=gettext_lazy("course au score"),
-        help_text=gettext_lazy("Classer les coureurs par points puis par temps en cas d'égalité"),
+        help_text=gettext_lazy(
+            "Classer les coureurs par points puis par temps en cas d'égalité. "
+            "Repli uniquement : si le MOP envoie usescore=\"true\" sur une catégorie, "
+            "c'est cette valeur qui fait foi."
+        ),
     )
     created_at = models.DateTimeField(
         auto_now_add=True,

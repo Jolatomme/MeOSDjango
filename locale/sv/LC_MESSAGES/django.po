@@ -4014,3 +4014,6 @@ msgstr[1] "{{ n }} sträckor"
 
 msgid "Pénalité"
 msgstr "Straff"
+
+msgid "Classer les coureurs par points puis par temps en cas d'égalité. Repli uniquement : si le MOP envoie usescore=\"true\" sur une catégorie, c'est cette valeur qui fait foi."
+msgstr "Rangordna löpare efter poäng, vid lika efter tid. Endast reserv: om MOP skickar usescore=\"true\" för en klass gäller det värdet."
