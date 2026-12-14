@@ -46,7 +46,7 @@ python manage.py compilemessages                  # *.mo ignored by git — requ
   - **`results/`** — MeOS live results (main app)
   - **`ochecklist/`** — O'checklist Android app YAML report receiver
   - **`meosmip/`** — serveur MIP interrogé par MeOS (relais des puces et DNS)
-- **`results/`** — MeOS tables `mop*` are NOT managed by Django (models use `managed=False`). MeOS creates and manages them directly (tables can also be created with `setup_db`). Django manages only `MeosTutorial` and `CompetitionConfig` (`db_table = results_competitionconfig`), with migrations `0001`→`0011` (some migrations are historical leftovers of former `mop*` models; `0008` ne met à jour que l’état Django pour les clés primaires composites, aucun SQL ; `0009` ajoute `CompetitionConfig.score_race` pour les courses au score ; `0010` ajoute `CompetitionConfig.ochecklist_token`, secret de la page O'checklist ; `0011` ajoute `CompetitionConfig.ochecklist_code`, code court de l'URL d'envoi `/o/<code>`).
+- **`results/`** — MeOS tables `mop*` are NOT managed by Django (models use `managed=False`). MeOS creates and manages them directly (tables can also be created with `setup_db`). Django manages only `MeosTutorial` and `CompetitionConfig` (`db_table = results_competitionconfig`), with migrations `0001`→`0012` (some migrations are historical leftovers of former `mop*` models; `0008` ne met à jour que l’état Django pour les clés primaires composites, aucun SQL ; `0009` ajoute `CompetitionConfig.score_race` pour les courses au score ; `0010` ajoute `CompetitionConfig.ochecklist_token`, secret de la page O'checklist ; `0011` ajoute `CompetitionConfig.ochecklist_code`, code court de l'URL d'envoi `/o/<code>` ; `0012` n'altère que le `help_text` de `score_race` — état Django, aucun SQL).
 - **`ochecklist/`** — Tables ARE managed by Django (`managed=True`), with standard `0001_initial.py`, `0002` (adds `OchecklistRunner.start_type`, `OchecklistChangeLog.ticked_off`) and `0003` (adds `OchecklistReport.cid`).
 - **`meosmip/`** — Tables ARE managed by Django (`managed=True`), migration `0001` : `MipRaceConfig` (`cid` → `relay_dns`, opt-in par course) et `MipUpdate` (file d’attente des puces/statuts lue par MeOS).
 - **MOP endpoint**: `POST /mop/update/` (XML, from MeOS) — app `results/`
@@ -153,7 +153,7 @@ MeOSDjango/
 │   │                                  # admin-theme.js, results-splits.js…), images, fonts
 │   ├── templates/results/             # Django templates (dont race_import_iof.html)
 │   ├── templates/admin/results/       # Surcharge change_form CompetitionConfig (panneau MIP/O'checklist, bouton MOP)
-│   ├── migrations/                    # 0001–0011 (mop* historiques + modèles Django-managed)
+│   ├── migrations/                    # 0001–0012 (mop* historiques + modèles Django-managed)
 │   └── tests/                         # Suite pytest (DB mockée) + test_site_js.test.js (jest)
 │       ├── conftest.py
 │       ├── test_iof_importer.py
