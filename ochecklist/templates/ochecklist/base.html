@@ -3,13 +3,11 @@
 
 {% block title %}{{ block.super }} — O'checklist{% endblock %}
 
-{% block nav_ochecklist %}active{% endblock %}
-
 {% block extra_js %}
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   COUtils.initAutoRefresh({
-    url: "{% url 'ochecklist_version' %}{% if report %}?report={{ report.id }}{% elif runner %}?report={{ runner.report_id }}{% endif %}",
+    url: "{% url 'ochecklist_version' token=token %}{% if report %}?report={{ report.id }}{% elif runner %}?report={{ runner.report_id }}{% endif %}",
     version: "{{ ochecklist_version|escapejs }}",
     interval: 5000,
     shouldReload: function () {
@@ -27,12 +25,16 @@ document.addEventListener('DOMContentLoaded', function () {
     <nav aria-label="breadcrumb" class="co-breadcrumb">
       <ol class="breadcrumb mb-2 small">
         <li class="breadcrumb-item"><a href="{% url 'results:home' %}">{% translate "Accueil" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'results:race_manage' token=config.manage_token %}">{% translate "Gestion de course" %}</a></li>
         <li class="breadcrumb-item active">O'checklist</li>
       </ol>
     </nav>
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
       <div>
-        <h1><i class="bi bi-clipboard-data me-2 opacity-75"></i>{% translate "Rapport O'checklist" %}</h1>
+        <h1>
+          <i class="bi bi-clipboard-data me-2 opacity-75"></i>
+          {% if competition and competition.name %}{{ competition.name }}{% else %}{% translate "Rapport O'checklist" %}{% endif %}
+        </h1>
         <div class="mt-1 opacity-75 small">
           <i class="bi bi-android2 me-1"></i>{% translate "Rapport de l'atelier de départ" %}
         </div>

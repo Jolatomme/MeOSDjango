@@ -1,0 +1,114 @@
+{% load i18n %}
+
+{% blocktranslate asvar confirm_regen_manage %}Régénérer le lien de gestion ? L'ancien lien ne fonctionnera plus.{% endblocktranslate %}
+{% blocktranslate asvar confirm_regen_api %}Régénérer la clé API ? L'ancienne URL MIP ne fonctionnera plus.{% endblocktranslate %}
+{% blocktranslate asvar confirm_regen_ochecklist %}Régénérer les accès O'checklist ? L'ancienne page et l'ancienne URL d'envoi ne fonctionneront plus.{% endblocktranslate %}
+{% blocktranslate asvar confirm_delete_mip %}Supprimer la configuration MIP de cette course ? Le relais DNS et la file d'attente seront effacés.{% endblocktranslate %}
+
+<fieldset class="module aligned co-mip-panel">
+  <h2>{% translate "MIP et O'checklist" %}</h2>
+  <div class="co-mip-links">
+    <div class="co-mip-line">
+      <span class="co-mip-label">{% translate "Lien de gestion" %}</span>
+      <span class="co-mip-value">
+        {% if manage_url %}
+          <a href="{{ manage_url }}" target="_blank" rel="noopener">{{ manage_url }}</a>
+        {% else %}
+          <em>{% translate "Non généré" %}</em>
+        {% endif %}
+      </span>
+    </div>
+    <div class="co-mip-line">
+      <span class="co-mip-label">{% translate "Page de suivi O'checklist" %}</span>
+      <span class="co-mip-value">
+        {% if ochecklist_url %}
+          <a href="{{ ochecklist_url }}" target="_blank" rel="noopener">{{ ochecklist_url }}</a>
+        {% else %}
+          <em>{% translate "Non généré" %}</em>
+        {% endif %}
+      </span>
+    </div>
+    <div class="co-mip-line">
+      <span class="co-mip-label">{% translate "URL d'envoi O'checklist" %}</span>
+      <span class="co-mip-value">
+        {% if ochecklist_update_url %}
+          <a href="{{ ochecklist_update_url }}" target="_blank" rel="noopener">{{ ochecklist_update_url }}</a>
+        {% else %}
+          <em>{% translate "Non généré" %}</em>
+        {% endif %}
+      </span>
+    </div>
+    <div class="co-mip-line">
+      <span class="co-mip-label">{% translate "URL du serveur MIP" %}</span>
+      <span class="co-mip-value">
+        <code class="co-mip-code">{{ mip_url }}</code>
+        {% if not mip_has_key %}
+          <span class="co-mip-note">{% translate "URL générique : MeOS doit envoyer les en-têtes Pwd/Competition." %}</span>
+        {% endif %}
+      </span>
+    </div>
+    <div class="co-mip-line">
+      <span class="co-mip-label">{% translate "Configuration MIP" %}</span>
+      <span class="co-mip-value">
+        {% if mip_config %}
+          <span class="co-mip-badge">{% translate "Configurée" %}</span>
+        {% else %}
+          <span class="co-mip-badge co-mip-badge-muted">{% translate "Par défaut" %}</span>
+        {% endif %}
+        <a href="{{ mip_config_admin_url }}">
+          {% if mip_config %}
+            {% translate "Ouvrir dans l'admin" %}
+          {% else %}
+            {% translate "Créer dans l'admin" %}
+          {% endif %}
+        </a>
+      </span>
+    </div>
+    <div class="co-mip-line">
+      <span class="co-mip-label">{% translate "File MIP" %}</span>
+      <span class="co-mip-value">
+        {% blocktranslate count n=mip_pending_count %}{{ n }} mise à jour en attente{% plural %}{{ n }} mises à jour en attente{% endblocktranslate %}
+        — <a href="{{ mip_updates_admin_url }}">{% translate "Voir la file" %}</a>
+      </span>
+    </div>
+  </div>
+
+  <div class="co-mip-actions">
+    {% if not manage_url %}
+      <input type="submit" name="_generate_manage_token" class="button"
+             value="{% translate "Générer le lien de gestion" %}">
+    {% else %}
+      <input type="submit" name="_regenerate_manage_token" class="button"
+             value="{% translate "Régénérer le lien de gestion" %}"
+             onclick="return confirm('{{ confirm_regen_manage|escapejs }}');">
+    {% endif %}
+    {% if not ochecklist_url or not ochecklist_update_url %}
+      <input type="submit" name="_generate_ochecklist" class="button"
+             value="{% translate "Générer les accès O'checklist" %}">
+    {% else %}
+      <input type="submit" name="_regenerate_ochecklist" class="button"
+             value="{% translate "Régénérer les accès O'checklist" %}"
+             onclick="return confirm('{{ confirm_regen_ochecklist|escapejs }}');">
+    {% endif %}
+    {% if mip_has_key %}
+      <input type="submit" name="_regenerate_api_key" class="button"
+             value="{% translate "Régénérer la clé API" %}"
+             onclick="return confirm('{{ confirm_regen_api|escapejs }}');">
+    {% else %}
+      <input type="submit" name="_regenerate_api_key" class="button"
+             value="{% translate "Générer la clé API" %}">
+    {% endif %}
+    {% if mip_relay_dns %}
+      <button type="submit" name="_toggle_relay_dns" value="0" class="button">
+        {% translate "Désactiver le relais DNS" %}
+      </button>
+    {% else %}
+      <button type="submit" name="_toggle_relay_dns" value="1" class="button">
+        {% translate "Activer le relais DNS" %}
+      </button>
+    {% endif %}
+    <input type="submit" name="_delete_mip_config" class="co-danger-btn"
+           value="{% translate "Supprimer la configuration MIP" %}"
+           onclick="return confirm('{{ confirm_delete_mip|escapejs }}');">
+  </div>
+</fieldset>
