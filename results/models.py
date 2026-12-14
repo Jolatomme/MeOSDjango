@@ -88,6 +88,15 @@ class Mopclass(models.Model):
     id   = models.IntegerField()
     name = models.CharField(verbose_name='category', max_length=64)
     ord  = models.IntegerField()
+    # Course au score (rogaining) : attributs MOP <cls usescore="true" tlimit="…">
+    usescore = models.BooleanField(
+        default=False,
+        help_text="Course au score (MOP usescore=\"true\") : classement par points",
+    )
+    tlimit   = models.IntegerField(
+        default=0,
+        help_text="Limite de temps de la catégorie (dixièmes de seconde, MOP tlimit) ; 0 = aucune",
+    )
 
     class Meta:
         managed         = False
@@ -152,6 +161,10 @@ class Mopcompetitor(models.Model):
         default=False,
         help_text="A pointé mais pas encore arrivé (MOP competing attribute)",
     )
+    # Course au score : score/pénalité remontés par le MOP (attributs
+    # score="…" penalty="…" sur <base>) — NULL = non envoyé par le MOP.
+    score   = models.IntegerField(null=True, blank=True, default=None)
+    penalty = models.IntegerField(null=True, blank=True, default=None)
 
     class Meta:
         managed         = False
@@ -294,10 +307,34 @@ class CompetitionConfig(models.Model):
         verbose_name=gettext_lazy("jeton de gestion"),
         help_text=gettext_lazy("Secret du lien privé de gestion de la course"),
     )
+    ochecklist_token = models.CharField(
+        max_length=64,
+        unique=True,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("jeton O'checklist"),
+        help_text=gettext_lazy(
+            "Secret de la page et de l'URL d'envoi O'checklist de cette course"
+        ),
+    )
+    ochecklist_code = models.CharField(
+        max_length=12,
+        unique=True,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("code O'checklist"),
+        help_text=gettext_lazy(
+            "Code court de l'URL d'envoi, à saisir dans l'application Android"
+        ),
+    )
     score_race = models.BooleanField(
         default=False,
         verbose_name=gettext_lazy("course au score"),
-        help_text=gettext_lazy("Classer les coureurs par points puis par temps en cas d'égalité"),
+        help_text=gettext_lazy(
+            "Classer les coureurs par points puis par temps en cas d'égalité. "
+            "Repli uniquement : si le MOP envoie usescore=\"true\" sur une catégorie, "
+            "c'est cette valeur qui fait foi."
+        ),
     )
     created_at = models.DateTimeField(
         auto_now_add=True,

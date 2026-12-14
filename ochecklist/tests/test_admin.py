@@ -63,11 +63,14 @@ class TestOchecklistReportAdmin:
 
     def test_list_display(self):
         assert OchecklistReportAdmin.list_display == [
-            'event', 'creator', 'created', 'received_at', 'runner_count',
+            'event', 'cid', 'creator', 'created', 'received_at',
+            'runner_count',
         ]
 
     def test_list_filter(self):
-        assert OchecklistReportAdmin.list_filter == ['created', 'received_at']
+        assert OchecklistReportAdmin.list_filter == [
+            'cid', 'created', 'received_at',
+        ]
 
     def test_search_fields(self):
         assert OchecklistReportAdmin.search_fields == ['event', 'creator']

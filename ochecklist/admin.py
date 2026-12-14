@@ -3,8 +3,10 @@ from .models import OchecklistReport, OchecklistRunner, OchecklistChangeLog
 
 @admin.register(OchecklistReport)
 class OchecklistReportAdmin(admin.ModelAdmin):
-    list_display = ['event', 'creator', 'created', 'received_at', 'runner_count']
-    list_filter = ['created', 'received_at']
+    list_display = [
+        'event', 'cid', 'creator', 'created', 'received_at', 'runner_count',
+    ]
+    list_filter = ['cid', 'created', 'received_at']
     search_fields = ['event', 'creator']
     readonly_fields = ['received_at']
     

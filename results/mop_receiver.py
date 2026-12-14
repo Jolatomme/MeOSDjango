@@ -91,16 +91,19 @@ def clear_competition(cid: int):
     logger.info("clear_competition: cid=%s effacé", cid)
 
 
-# Champs de mopCompetition renseignés côté site (formulaire) et absents du
-# protocole MOP : MeOS les efface à chaque MOPComplete, on les préserve.
-PRESERVED_COMPETITION_FIELDS = ('livelox', 'logo')
+# Champs de mopCompetition gérés côté site (formulaire admin/gestion) et que
+# MeOS efface à chaque MOPComplete : on les préserve.
+#   - livelox/logo : absents du protocole MOP → toujours réécrits ;
+#   - organizer   : présent dans le protocole → un import ne l'efface jamais,
+#     mais une valeur explicite (MeOS/IOF non vide) reste prioritaire.
+PRESERVED_COMPETITION_FIELDS = ('organizer', 'livelox', 'logo')
 
 
 def _get_preserved_competition_fields(cid: int) -> dict:
     """Lit les champs à préserver avant clear_competition (MOPComplete).
 
     Lève l'exception si la lecture échoue : un schéma incomplet (colonne
-    ``livelox``/``logo`` absente) doit faire échouer tout le document MOP,
+    préservée absente) doit faire échouer tout le document MOP,
     jamais produire un ``OK`` après un import partiel.
     """
     cols = ", ".join(f"`{c}`" for c in PRESERVED_COMPETITION_FIELDS)
@@ -120,14 +123,37 @@ def _get_preserved_competition_fields(cid: int) -> dict:
 
 
 def _restore_preserved_competition_fields(cid: int, fields: dict):
-    """Réécrit les champs préservés après réinsertion (MOPComplete)."""
+    """Réécrit les champs préservés après réinsertion (MOPComplete).
+
+    Un champ préservé n'est jamais effacé par un import : il n'est réécrit
+    que si la valeur fraîchement importée est vide — une valeur explicite de
+    l'import (organizer MeOS/IOF renseigné) reste prioritaire. livelox/logo
+    n'existent pas dans le protocole MOP : toujours vides après import, donc
+    toujours restaurés.
+    """
     if not fields:
         return
-    set_clause = ", ".join(f"`{k}`=%s" for k in fields)
+    cols = list(fields)
+    select_clause = ", ".join(f"`{c}`" for c in cols)
     with connection.cursor() as cur:
         cur.execute(
+            f"SELECT {select_clause} FROM `mopCompetition` WHERE cid=%s AND id=1",
+            [cid],
+        )
+        row = cur.fetchone()
+        if not row:
+            return
+        restore = {
+            col: value
+            for col, value, current in zip(cols, fields.values(), row)
+            if value and not (current or '')
+        }
+        if not restore:
+            return
+        set_clause = ", ".join(f"`{k}`=%s" for k in restore)
+        cur.execute(
             f"UPDATE `mopCompetition` SET {set_clause} WHERE cid=%s AND id=1",
-            list(fields.values()) + [cid],
+            list(restore.values()) + [cid],
         )
 
 
@@ -227,7 +253,22 @@ def process_competition(cid: int, elem: ET.Element):
     zerotime_attr = elem.get('zerotime')
     if zerotime_attr is not None:
         fields['zerotime'] = zerotime_attr.strip()
-    
+
+    # Un import ne doit pas effacer un organisateur renseigné côté site
+    # (admin/gestion) : seule une valeur explicite (MeOS/IOF) le remplace.
+    # Sur MOPComplete la ligne vient d'être effacée (clear_competition), la
+    # préservation se fait via PRESERVED_COMPETITION_FIELDS ; sur MOPDiff la
+    # ligne existe encore, on garde donc la valeur courante.
+    if not fields['organizer']:
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT organizer FROM `mopCompetition` WHERE cid=%s AND id=1",
+                [cid],
+            )
+            row = cur.fetchone()
+        if row and row[0]:
+            fields.pop('organizer')
+
     _upsert('mopCompetition', cid, 1, fields)
 
 
@@ -262,8 +303,10 @@ def process_class(cid: int, elem: ET.Element):
     <cls id="1" ord="10" radio="70">H21E</cls>
     <cls id="2" ord="20" radio="31,32;33">Relais</cls>  ← leg1: 31,32 / leg2: 33
     <cls id="3" ord="30" radio="">H35</cls>             ← pas de radio
+    <cls id="4" ord="40" radio="" usescore="true" tlimit="45000">Score</cls>
 
     BUG CORRIGÉ : radio est un ATTRIBUT, pas un élément enfant.
+    Course au score : attributs usescore="true" et tlimit (dixièmes).
     """
     id_ = int(elem.get('id'))
 
@@ -288,7 +331,16 @@ def process_class(cid: int, elem: ET.Element):
     
     ord_ = int(elem.get('ord', 0))
     fields = {'name': name, 'ord': ord_}
-    
+
+    # Course au score : attributs usescore / tlimit — stockés seulement s'ils
+    # sont présents, pour ne pas écraser les valeurs d'un MOPDiff partiel.
+    usescore_attr = elem.get('usescore')
+    if usescore_attr is not None:
+        fields['usescore'] = 1 if usescore_attr.strip().lower() == 'true' else 0
+    tlimit_attr = elem.get('tlimit')
+    if tlimit_attr is not None and tlimit_attr.strip():
+        fields['tlimit'] = int(tlimit_attr.strip())
+
     _upsert('mopClass', cid, id_, fields)
 
     # radio est un ATTRIBUT (ex: radio="70" ou radio="31,32;33" ou radio="")
@@ -360,6 +412,8 @@ def process_competitor(cid: int, elem: ET.Element):
       prel    : résultat préliminaire (arrivé mais carte non lue) — attribut
                 "true" sur <base> ; absent = résultat officiel (carte lue).
       competing : a pointé mais pas encore arrivé — attribut "true" sur <cmp>
+      score   : points du coureur en course au score (attribut sur <base>)
+      penalty : pénalité en points (attribut sur <base>)
     """
     id_ = int(elem.get('id'))
 
@@ -414,6 +468,15 @@ def process_competitor(cid: int, elem: ET.Element):
     nat_attr = base.get('nat')
     if nat_attr is not None:
         fields['nat'] = nat_attr.strip().upper()[:8]
+
+    # Course au score : score / pénalité remontés par le MOP — stockés
+    # seulement si présents (NULL sinon, pour distinguer « non envoyé »).
+    score_attr = base.get('score')
+    if score_attr is not None and score_attr.strip():
+        fields['score'] = int(float(score_attr.strip()))
+    penalty_attr = base.get('penalty')
+    if penalty_attr is not None and penalty_attr.strip():
+        fields['penalty'] = int(float(penalty_attr.strip()))
 
     inp = _find(elem, 'input')
     if inp is not None:

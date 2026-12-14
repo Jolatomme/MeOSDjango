@@ -80,6 +80,7 @@ INSTALLED_APPS = [
     'django.contrib.humanize',
     'results',
     'ochecklist',  # Added O'checklist app
+    'meosmip',     # Relais MIP MeOS (puces, DNS)
     'django_extensions',
 ]
 

@@ -27,7 +27,11 @@ def rf():
 
 
 def _config(cid=9, token=TOKEN):
-    return SimpleNamespace(cid=cid, manage_token=token, api_key='k' * 43)
+    return SimpleNamespace(
+        cid=cid, manage_token=token, api_key='k' * 43,
+        ochecklist_token='jeton-ochecklist',
+        ochecklist_code='k7m2p9xd',
+    )
 
 
 def _competition():

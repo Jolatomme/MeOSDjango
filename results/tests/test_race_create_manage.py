@@ -58,6 +58,8 @@ def _config(cid=9, token='jeton-prive-abc', api_key='k' * 43,
     # accès dictionnaire d'abord, que MagicMock satisferait à tort.
     return SimpleNamespace(
         cid=cid, manage_token=token, api_key=api_key,
+        ochecklist_token='jeton-ochecklist',
+        ochecklist_code='k7m2p9xd',
         score_race=score_race, save=MagicMock(),
     )
 
@@ -454,6 +456,63 @@ class TestRaceManageView:
         assert response.status_code == 302
         assert response['Location'] == '/gestion-course/nouveau-jeton/?ok=link'
         mock_regen.assert_called_once_with(config)
+
+    @patch('results.race_views.mip_services.ensure_race_config')
+    @patch('results.race_views.regenerate_ochecklist_credentials', return_value='nouveau-jeton')
+    @patch('results.race_views.CompetitionConfig')
+    def test_post_regenere_url_ochecklist(self, MockConfig, mock_regen, mock_ensure):
+        """Régénérer les accès O'checklist invalide page et URL d'envoi."""
+        config = _config()
+        MockConfig.objects.filter.return_value.first.return_value = config
+
+        from results.race_views import RaceManageView
+        request = rf().post(
+            '/gestion-course/jeton-prive-abc/',
+            {'action': 'regenerate_ochecklist', 'mode': 'iof'},
+        )
+        response = RaceManageView.as_view()(request, token='jeton-prive-abc')
+
+        assert response.status_code == 302
+        assert response['Location'] == '/gestion-course/jeton-prive-abc/?ok=ochecklist&mode=iof'
+        mock_regen.assert_called_once_with(config)
+        mock_ensure.assert_called_once_with(config.cid)
+
+    @patch('meosmip.relay.on_relay_dns_toggled')
+    @patch('results.race_views.mip_services.set_relay_dns')
+    @patch('results.race_views.CompetitionConfig')
+    def test_post_active_relais_dns(self, MockConfig, mock_set, mock_toggled):
+        config = _config()
+        MockConfig.objects.filter.return_value.first.return_value = config
+
+        from results.race_views import RaceManageView
+        request = rf().post(
+            '/gestion-course/jeton-prive-abc/',
+            {'action': 'toggle_dns', 'relay_dns': '1'},
+        )
+        response = RaceManageView.as_view()(request, token='jeton-prive-abc')
+
+        assert response.status_code == 302
+        assert response['Location'].endswith('?ok=dns')
+        mock_set.assert_called_once_with(9, True)
+        mock_toggled.assert_called_once_with(9, True)
+
+    @patch('meosmip.relay.on_relay_dns_toggled')
+    @patch('results.race_views.mip_services.set_relay_dns')
+    @patch('results.race_views.CompetitionConfig')
+    def test_post_desactive_relais_dns(self, MockConfig, mock_set, mock_toggled):
+        config = _config()
+        MockConfig.objects.filter.return_value.first.return_value = config
+
+        from results.race_views import RaceManageView
+        request = rf().post(
+            '/gestion-course/jeton-prive-abc/',
+            {'action': 'toggle_dns', 'relay_dns': '0'},
+        )
+        response = RaceManageView.as_view()(request, token='jeton-prive-abc')
+
+        assert response.status_code == 302
+        mock_set.assert_called_once_with(9, False)
+        mock_toggled.assert_called_once_with(9, False)
 
     @patch('results.race_views.delete_race')
     @patch('results.race_views.Mopcompetition')
@@ -965,6 +1024,25 @@ class TestPublicSiteUrl:
 
     @patch('results.race_views.Mopcompetition')
     @patch('results.race_views.CompetitionConfig')
+    def test_confirmation_ochecklist_echappee_pour_javascript(
+            self, MockConfig, MockComp):
+        """L'apostrophe de « O'checklist » ne doit pas casser le confirm()."""
+        config = _config(token='jeton-prive-abc')
+        MockConfig.objects.filter.return_value.first.return_value = config
+        MockComp.objects.filter.return_value.first.return_value = _competition()
+
+        from results.race_views import RaceManageView
+        response = RaceManageView.as_view()(
+            rf().get('/gestion-course/jeton-prive-abc/'),
+            token='jeton-prive-abc',
+        )
+
+        content = response.content.decode()
+        assert "confirm('Régénérer l\\u0027URL O\\u0027checklist" in content
+        assert "confirm('Régénérer l'URL" not in content
+
+    @patch('results.race_views.Mopcompetition')
+    @patch('results.race_views.CompetitionConfig')
     def test_urls_utilisent_public_site_url(self, MockConfig, MockComp):
         from django.test import override_settings
         config = _config(token='jeton-prive-abc')
@@ -980,6 +1058,9 @@ class TestPublicSiteUrl:
         content = response.content.decode()
         assert 'https://jolatomme.alwaysdata.net/mop/update/' in content
         assert 'https://jolatomme.alwaysdata.net/gestion-course/jeton-prive-abc/' in content
+        assert 'https://jolatomme.alwaysdata.net/ochecklist/jeton-ochecklist/' in content
+        assert 'https://jolatomme.alwaysdata.net/o/k7m2p9xd' in content
+        assert 'https://jolatomme.alwaysdata.net/mip/' + 'k' * 43 + '/' in content
         assert 'http://testserver/' not in content
 
     @patch('results.race_views.Mopcompetition')
@@ -997,6 +1078,9 @@ class TestPublicSiteUrl:
         content = response.content.decode()
         assert 'http://testserver/mop/update/' in content
         assert 'http://testserver/gestion-course/jeton-prive-abc/' in content
+        assert 'http://testserver/ochecklist/jeton-ochecklist/' in content
+        assert 'http://testserver/o/k7m2p9xd' in content
+        assert 'http://testserver/mip/' + 'k' * 43 + '/' in content
 
 
 # ─── validate_org_logo ────────────────────────────────────────────────────────
@@ -1094,6 +1178,39 @@ class TestManageHelpers:
             rf().get('/'), _config(), MagicMock(), race_mode='inconnu',
         )
         assert context['race_mode'] == 'meos'
+
+    def test_manage_context_urls_ochecklist_et_mip(self):
+        from results.race_views import _manage_context
+        config = _config(cid=9)
+        context = _manage_context(
+            rf().get('/'), config, MagicMock(),
+        )
+        assert context['ochecklist_url'].endswith(
+            '/ochecklist/jeton-ochecklist/'
+        )
+        assert context['ochecklist_update_url'].endswith('/o/k7m2p9xd')
+        assert context['mip_url'].endswith('/mip/' + 'k' * 43 + '/')
+        assert context['relay_dns'] is False
+
+    def test_manage_context_genere_jeton_ochecklist_manquant(self):
+        from results.race_views import _manage_context
+        config = _config()
+        config.ochecklist_token = None
+        _manage_context(rf().get('/'), config, MagicMock())
+        assert config.ochecklist_token
+        config.save.assert_called_once_with(
+            update_fields=['ochecklist_token'],
+        )
+
+    def test_manage_context_genere_code_ochecklist_manquant(self):
+        from results.race_views import _manage_context
+        config = _config()
+        config.ochecklist_code = None
+        _manage_context(rf().get('/'), config, MagicMock())
+        assert config.ochecklist_code
+        config.save.assert_called_once_with(
+            update_fields=['ochecklist_code'],
+        )
 
     @patch('results.race_views.inspect_iof_result_list')
     def test_process_iof_import_action_inconnue_et_formulaire_invalide(

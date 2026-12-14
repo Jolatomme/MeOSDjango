@@ -29,6 +29,8 @@ CREATE_TABLES = {
         PRIMARY KEY (`cid`, `id`),
         `name` VARCHAR(64) NOT NULL DEFAULT '',
         `ord` INT NOT NULL DEFAULT 0,
+        `usescore` TINYINT NOT NULL DEFAULT 0,
+        `tlimit` INT NOT NULL DEFAULT 0,
         INDEX(`ord`)
     ) ENGINE = InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci""",
 
@@ -60,7 +62,9 @@ CREATE_TABLES = {
         `it` INT NOT NULL DEFAULT 0,
         `prel` TINYINT NOT NULL DEFAULT 0,
         `nat` VARCHAR(8) NOT NULL DEFAULT '',
-        `competing` TINYINT NOT NULL DEFAULT 0
+        `competing` TINYINT NOT NULL DEFAULT 0,
+        `score` INT NULL DEFAULT NULL,
+        `penalty` INT NULL DEFAULT NULL
     ) ENGINE = InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci""",
 
     "mopTeam": """CREATE TABLE IF NOT EXISTS `mopTeam` (
@@ -140,6 +144,10 @@ MISSING_COLUMN_ALTERS = {
                 "ADD COLUMN `prel` TINYINT NOT NULL DEFAULT 0",
         "nat": "ALTER TABLE `mopCompetitor` "
                "ADD COLUMN `nat` VARCHAR(8) NOT NULL DEFAULT ''",
+        "score": "ALTER TABLE `mopCompetitor` "
+                 "ADD COLUMN `score` INT NULL DEFAULT NULL",
+        "penalty": "ALTER TABLE `mopCompetitor` "
+                   "ADD COLUMN `penalty` INT NULL DEFAULT NULL",
     },
     "mopOrganization": {
         "nat": "ALTER TABLE `mopOrganization` "
@@ -148,6 +156,12 @@ MISSING_COLUMN_ALTERS = {
     "mopTeam": {
         "prel": "ALTER TABLE `mopTeam` "
                 "ADD COLUMN `prel` TINYINT NOT NULL DEFAULT 0",
+    },
+    "mopClass": {
+        "usescore": "ALTER TABLE `mopClass` "
+                    "ADD COLUMN `usescore` TINYINT NOT NULL DEFAULT 0",
+        "tlimit": "ALTER TABLE `mopClass` "
+                  "ADD COLUMN `tlimit` INT NOT NULL DEFAULT 0",
     },
 }
 

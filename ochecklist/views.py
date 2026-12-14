@@ -1,4 +1,5 @@
 import datetime
+import logging
 import zlib
 import hashlib
 import base64
@@ -11,10 +12,16 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.conf import settings
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import Count, Max
+from django.db.models import Count, Max, Q
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import ngettext
+from results.models import CompetitionConfig, Mopcompetition
+from results.services import ensure_ochecklist_credentials
+from results.utils import absolute_url
 from .models import OchecklistReport, OchecklistRunner, OchecklistChangeLog
+
+logger = logging.getLogger(__name__)
 
 # Statuts envoyés par l'application O'checklist (rapport YAML v1.5/v1.6).
 VALID_START_STATUSES = {'Started OK', 'DNS', 'Late start'}
@@ -22,6 +29,47 @@ VALID_START_STATUSES = {'Started OK', 'DNS', 'Late start'}
 # Clés du ChangeLog reconnues par le modèle. Sert à ne pas créer une ligne
 # vide quand l'application n'envoie qu'un champ inconnu.
 CHANGELOG_KEYS = ('TickedOff', 'DNS', 'LateStart', 'NewCard', 'Comment', 'NewRunner')
+
+
+def _was_seen_started(runner):
+    """Le coureur a été confirmé présent au départ : pointé « Started OK »
+    (``ChangeLog.TickedOff``) ou enregistré « Late start ».
+
+    Plusieurs téléphones O'checklist peuvent pointer la même course en
+    parallèle : chaque téléphone envoie la liste complète et y passe
+    automatiquement un coureur non pointé en DNS quand il sort de sa fenêtre
+    de départ. Une fois un coureur confirmé présent par l'un des téléphones,
+    le DNS tardif d'un téléphone qui ne l'a pas vu ne doit donc pas l'écraser
+    — absent peut devenir présent, jamais l'inverse.
+    """
+    if runner.start_status == 'Late start':
+        return True
+    try:
+        changelog = runner.changelog
+    except OchecklistChangeLog.DoesNotExist:
+        return False
+    return changelog.ticked_off is not None or changelog.late_start is not None
+
+
+def _config_for_token(token):
+    """Configuration de course associée au jeton O'checklist, ou 404."""
+    return get_object_or_404(CompetitionConfig, ochecklist_token=token)
+
+
+def normalize_ochecklist_code(code):
+    """Normalise un code saisi à la main (espaces, majuscules)."""
+    return (code or '').strip().lower()
+
+
+def _config_for_code(code):
+    """Configuration de course associée au code d'envoi, ou 404."""
+    return get_object_or_404(
+        CompetitionConfig, ochecklist_code=normalize_ochecklist_code(code),
+    )
+
+
+def _competition_for_config(config):
+    return Mopcompetition.objects.filter(cid=config.cid, id=1).first()
 
 
 def validate_runner_entry(runner_data, index):
@@ -146,11 +194,29 @@ def verify_content_digest(request_body, content_digest_header):
     except Exception:
         return False
 
+def _relay_to_mip(report, cid):
+    """Alimente la file MIP après un rapport, sans jamais le faire échouer.
+
+    Le rapprochement avec MeOS est un service annexe : une erreur (table
+    absente, concurrent ambigu…) ne doit pas empêcher l'application Android
+    de considérer son rapport comme reçu.
+    """
+    try:
+        from meosmip.relay import relay_updates
+        relay_updates(report.id, cid)
+    except Exception:
+        logger.exception(
+            "ochecklist: relais MIP impossible pour le rapport %s (cid=%s)",
+            report.id, cid,
+        )
+
+
 @csrf_exempt
 @require_POST
-def ochecklist_update(request):
-    """Endpoint to receive O'checklist YAML data via HTTP POST"""
-    
+def ochecklist_update(request, code):
+    """Endpoint to receive O'checklist YAML data via HTTP POST."""
+    config = _config_for_code(code)
+
     # Optional security header authentication (separate from checksum)
     security_header_key = getattr(settings, 'OCHECKLIST_HEADER_KEY', '')
     security_header_value = getattr(settings, 'OCHECKLIST_HEADER_VALUE', '')
@@ -243,9 +309,13 @@ def ochecklist_update(request):
         )
 
     with transaction.atomic():
-        # Find or create report for this event
+        # Un rapport est propre à une course : le jeton de l'URL fixe le cid.
         if event_name:
-            report = OchecklistReport.objects.filter(event=event_name).order_by('-created').first()
+            report = (
+                OchecklistReport.objects.filter(cid=config.cid, event=event_name)
+                .order_by('-created')
+                .first()
+            )
             if report:
                 report.version = to_str(yaml_data.get('Version', ''))
                 report.creator = to_str(yaml_data.get('Creator', ''))
@@ -256,14 +326,16 @@ def ochecklist_update(request):
                     version=to_str(yaml_data.get('Version', '')),
                     creator=to_str(yaml_data.get('Creator', '')),
                     created=created,
-                    event=event_name
+                    event=event_name,
+                    cid=config.cid,
                 )
         else:
             report = OchecklistReport.objects.create(
                 version=to_str(yaml_data.get('Version', '')),
                 creator=to_str(yaml_data.get('Creator', '')),
                 created=created,
-                event=None
+                event=None,
+                cid=config.cid,
             )
 
         # Process runners — upsert by runner_id, then bib, then name
@@ -284,6 +356,18 @@ def ochecklist_update(request):
                 existing = report.runners.filter(name=name).first()
 
             if existing:
+                # Coureur déjà confirmé présent (pointage ou Late start) :
+                # un DNS reçu d'un autre téléphone qui ne l'a pas vu ne doit
+                # pas le faire redescendre absent. Un DNS non pointé reste
+                # applicable, et absent peut toujours devenir présent.
+                incoming_status = (
+                    to_str(runner_section['StartStatus'])
+                    if 'StartStatus' in runner_section else None
+                )
+                block_dns = (
+                    incoming_status == 'DNS' and _was_seen_started(existing)
+                )
+
                 # Only update fields that are present in the incoming YAML
                 if 'Id' in runner_section:
                     existing.runner_id = to_str(runner_section['Id'])
@@ -301,7 +385,7 @@ def ochecklist_update(request):
                     existing.start_type = to_str(runner_section['StartType'])
                 if 'ClassName' in runner_section:
                     existing.class_name = to_str(runner_section['ClassName'])
-                if 'StartStatus' in runner_section:
+                if 'StartStatus' in runner_section and not block_dns:
                     existing.start_status = to_str(runner_section['StartStatus'])
                 if 'NewCard' in runner_section:
                     existing.new_card = to_str(runner_section['NewCard'])
@@ -313,8 +397,13 @@ def ochecklist_update(request):
                 if any(changelog_data.get(key) for key in CHANGELOG_KEYS):
                     changelog, _ = OchecklistChangeLog.objects.get_or_create(runner=runner)
                     if 'TickedOff' in changelog_data:
-                        changelog.ticked_off = to_datetime(changelog_data['TickedOff'])
-                    if 'DNS' in changelog_data:
+                        new_tick = to_datetime(changelog_data['TickedOff'])
+                        # Un pointage acquis n'est jamais effacé : un autre
+                        # téléphone peut envoyer TickedOff: null pour un
+                        # coureur qu'il n'a pas pointé.
+                        if new_tick is not None or changelog.ticked_off is None:
+                            changelog.ticked_off = new_tick
+                    if 'DNS' in changelog_data and not block_dns:
                         changelog.dns = to_datetime(changelog_data['DNS'])
                     if 'LateStart' in changelog_data:
                         changelog.late_start = to_datetime(changelog_data['LateStart'])
@@ -352,6 +441,7 @@ def ochecklist_update(request):
                         new_runner=to_datetime(changelog_data.get('NewRunner'))
                     )
 
+    _relay_to_mip(report, config.cid)
     return HttpResponse('OK', status=200, content_type='text/plain')
 
 def _format_version(*parts):
@@ -359,16 +449,21 @@ def _format_version(*parts):
     return '|'.join('' if part is None else str(part) for part in parts)
 
 
-def build_report_version(report=None):
+def build_report_version(report=None, cid=None):
     """Return a fingerprint used by the browser auto-refresh poller.
 
-    Without ``report`` the fingerprint covers the whole report list. With a
-    report it covers that report and its runners. ``OchecklistReport.created``
-    is refreshed on every accepted O'checklist upload (full or incremental),
-    so receiving a report always changes the fingerprint.
+    Without ``report`` the fingerprint covers the report list — restricted to
+    one race when ``cid`` is given. With a report it covers that report and
+    its runners. ``OchecklistReport.created`` is refreshed on every accepted
+    O'checklist upload (full or incremental), so receiving a report always
+    changes the fingerprint.
     """
     if report is None:
-        stats = OchecklistReport.objects.aggregate(
+        if cid is not None:
+            reports = OchecklistReport.objects.filter(cid=cid)
+        else:
+            reports = OchecklistReport.objects.all()
+        stats = reports.aggregate(
             latest_created=Max('created'),
             latest_received=Max('received_at'),
             report_count=Count('id', distinct=True),
@@ -396,12 +491,14 @@ def build_report_version(report=None):
 
 @require_GET
 @never_cache
-def report_version(request):
+def report_version(request, token):
     """Return the current O'checklist version as JSON for auto-refresh.
 
-    ``?report=<id>`` scopes the fingerprint to one report; without it the
-    whole report list is covered.
+    The URL token scopes the fingerprint to one race. ``?report=<id>``
+    further scopes it to one report, provided that report belongs to the
+    race — a report from another race is treated as not found.
     """
+    config = _config_for_token(token)
     report_param = request.GET.get('report')
     report = None
     if report_param is not None:
@@ -409,33 +506,68 @@ def report_version(request):
             report_id = int(report_param)
         except (TypeError, ValueError):
             return HttpResponse('Invalid report id', status=400)
-        report = get_object_or_404(OchecklistReport, id=report_id)
-    return JsonResponse({'version': build_report_version(report)})
-
-
-def report_list(request):
-    """Display list of all received O'checklist reports"""
-    reports = OchecklistReport.objects.all()
-    return render(request, 'ochecklist/report_list.html', {
-        'reports': reports,
-        'ochecklist_version': build_report_version(),
+        report = get_object_or_404(
+            OchecklistReport, id=report_id, cid=config.cid,
+        )
+    return JsonResponse({
+        'version': build_report_version(report, cid=config.cid),
     })
 
-def clear_reports(request):
-    """Delete selected reports"""
+
+def race_home(request, token):
+    """Page O'checklist d'une course : rapports reçus et URL d'envoi."""
+    config = _config_for_token(token)
+    # Une course ancienne peut n'avoir que le jeton de page : on garantit le
+    # code court avant d'afficher l'URL d'envoi.
+    ensure_ochecklist_credentials(config)
+    competition = _competition_for_config(config)
+    reports = (
+        OchecklistReport.objects.filter(cid=config.cid)
+        .order_by('-received_at')
+    )
+    return render(request, 'ochecklist/race_home.html', {
+        'config': config,
+        'competition': competition,
+        'token': token,
+        'reports': reports,
+        'update_url': absolute_url(
+            request,
+            reverse('ochecklist_update', kwargs={'code': config.ochecklist_code}),
+        ),
+        'ochecklist_version': build_report_version(cid=config.cid),
+    })
+
+
+def clear_reports(request, token):
+    """Delete selected reports of the race."""
+    config = _config_for_token(token)
+    home_url = reverse('ochecklist_race_home', kwargs={'token': token})
     if request.method != 'POST':
-        return redirect('ochecklist_report_list')
+        return redirect(home_url)
     report_ids = request.POST.getlist('report_ids')
     if report_ids:
-        deleted, _ = OchecklistReport.objects.filter(id__in=report_ids).delete()
-        messages.success(request, ngettext(
-            '%(n)s rapport supprimé.', '%(n)s rapports supprimés.', deleted,
-        ) % {'n': deleted})
-    return redirect('ochecklist_report_list')
+        scoped_ids = list(
+            OchecklistReport.objects.filter(
+                id__in=report_ids, cid=config.cid,
+            ).values_list('id', flat=True)
+        )
+        if scoped_ids:
+            from meosmip.services import delete_updates_for_reports
+            delete_updates_for_reports(config.cid, scoped_ids)
+            OchecklistReport.objects.filter(id__in=scoped_ids).delete()
+            messages.success(request, ngettext(
+                '%(n)s rapport supprimé.', '%(n)s rapports supprimés.',
+                len(scoped_ids),
+            ) % {'n': len(scoped_ids)})
+    return redirect(home_url)
 
-def report_detail(request, report_id):
+
+def report_detail(request, token, report_id):
     """Display detailed view of a specific report with all runners"""
-    report = get_object_or_404(OchecklistReport, id=report_id)
+    config = _config_for_token(token)
+    report = get_object_or_404(
+        OchecklistReport, id=report_id, cid=config.cid,
+    )
     sort = request.GET.get('sort', '')
     runners_qs = report.runners.all().select_related('changelog')
     if sort == 'status':
@@ -450,6 +582,9 @@ def report_detail(request, report_id):
         runners_qs = runners_qs.order_by('start_time', 'name')
     runners = list(runners_qs)
     return render(request, 'ochecklist/report_detail.html', {
+        'config': config,
+        'competition': _competition_for_config(config),
+        'token': token,
         'report': report,
         'runners': runners,
         'current_sort': sort,
@@ -460,12 +595,19 @@ def report_detail(request, report_id):
         'ochecklist_version': build_report_version(report),
     })
 
-def runner_detail(request, runner_id):
+
+def runner_detail(request, token, runner_id):
     """Display detailed view of a specific runner"""
+    config = _config_for_token(token)
     runner = get_object_or_404(
-        OchecklistRunner.objects.select_related('report'), id=runner_id,
+        OchecklistRunner.objects.select_related('report'),
+        id=runner_id,
+        report__cid=config.cid,
     )
     return render(request, 'ochecklist/runner_detail.html', {
+        'config': config,
+        'competition': _competition_for_config(config),
+        'token': token,
         'runner': runner,
         'ochecklist_version': build_report_version(runner.report),
     })

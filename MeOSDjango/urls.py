@@ -24,5 +24,7 @@ urlpatterns = [
     # Sélecteur de langue : vue set_language (POST → cookie co_lang + redirect)
     path('i18n/', include('django.conf.urls.i18n')),
     path('', include('results.urls')),
+    path('o/', include('ochecklist.upload_urls')),
     path('ochecklist/', include('ochecklist.urls')),
+    path('mip/', include('meosmip.urls')),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

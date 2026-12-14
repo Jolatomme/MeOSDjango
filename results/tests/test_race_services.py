@@ -92,6 +92,11 @@ class TestCreateRace:
         assert kwargs['cid'] == 11
         assert len(kwargs['api_key']) == 43       # token_urlsafe(32)
         assert len(kwargs['manage_token']) == 43
+        assert len(kwargs['ochecklist_token']) == 43
+        assert re.fullmatch(
+            r'[abcdefghijkmnpqrstuvwxyz23456789]{8}',
+            kwargs['ochecklist_code'],
+        )
         assert kwargs['visible'] is True
         assert kwargs['frozen'] is False
         assert kwargs['deleted'] is False
@@ -275,6 +280,72 @@ class TestKeyServices:
         assert config.manage_token == new_token
         config.save.assert_called_once_with(update_fields=['manage_token'])
 
+    def test_ensure_manage_token_genere_un_lien_absent(self):
+        from results.services import ensure_manage_token
+        config = SimpleNamespace(cid=9, manage_token=None, save=MagicMock())
+
+        token = ensure_manage_token(config)
+
+        assert token == config.manage_token
+        assert len(token) == 43
+        config.save.assert_called_once_with(update_fields=['manage_token'])
+
+    def test_ensure_manage_token_conserve_un_lien_existant(self):
+        from results.services import ensure_manage_token
+        config = SimpleNamespace(
+            cid=9, manage_token='jeton-existant', save=MagicMock(),
+        )
+
+        token = ensure_manage_token(config)
+
+        assert token == 'jeton-existant'
+        config.save.assert_not_called()
+
+    def test_ensure_credentials_genere_les_deux_champs(self):
+        from results.services import ensure_ochecklist_credentials
+        config = SimpleNamespace(
+            cid=9, ochecklist_token=None, ochecklist_code=None,
+            save=MagicMock(),
+        )
+
+        result = ensure_ochecklist_credentials(config)
+
+        assert result is config
+        assert len(config.ochecklist_token) == 43
+        assert len(config.ochecklist_code) == 8
+        config.save.assert_called_once_with(
+            update_fields=['ochecklist_token', 'ochecklist_code'],
+        )
+
+    def test_ensure_credentials_ne_touche_pas_aux_valeurs_existantes(self):
+        from results.services import ensure_ochecklist_credentials
+        config = SimpleNamespace(
+            cid=9, ochecklist_token='jeton', ochecklist_code='k7m2p9xd',
+            save=MagicMock(),
+        )
+
+        ensure_ochecklist_credentials(config)
+
+        config.save.assert_not_called()
+
+    def test_regenerate_remplace_jeton_et_code(self):
+        from results.services import regenerate_ochecklist_credentials
+        config = SimpleNamespace(
+            cid=9, ochecklist_token='ancien-jeton',
+            ochecklist_code='anciencode', save=MagicMock(),
+        )
+
+        result = regenerate_ochecklist_credentials(config)
+
+        assert result is config
+        assert config.ochecklist_token != 'ancien-jeton'
+        assert len(config.ochecklist_token) == 43
+        assert config.ochecklist_code != 'anciencode'
+        assert len(config.ochecklist_code) == 8
+        config.save.assert_called_once_with(
+            update_fields=['ochecklist_token', 'ochecklist_code'],
+        )
+
     @patch('results.services.CompetitionConfig')
     def test_find_race_by_key(self, MockConfig):
         from results.services import find_race_by_key
@@ -305,12 +376,15 @@ class TestKeyServices:
 class TestDeleteRace:
     """Suppression totale : tables mop* + CompetitionConfig + fichier logo."""
 
+    @patch('meosmip.services.delete_race_data')
+    @patch('ochecklist.models.OchecklistReport')
     @patch('results.services.delete_org_logo')
     @patch('results.services.CompetitionConfig')
     @patch('results.services.clear_competition')
     @patch('results.services.Mopcompetition')
     def test_purge_donnees_config_et_logo(
         self, MockComp, mock_clear, MockConfig, mock_logo,
+        MockOchecklist, mock_mip_delete,
     ):
         from results.services import delete_race
         MockComp.objects.filter.return_value.first.return_value = SimpleNamespace(
@@ -324,14 +398,19 @@ class TestDeleteRace:
         mock_clear.assert_called_once_with(9)
         MockConfig.objects.filter.assert_called_once_with(cid=9)
         MockConfig.objects.filter.return_value.delete.assert_called_once_with()
+        MockOchecklist.objects.filter.assert_called_once_with(cid=9)
+        mock_mip_delete.assert_called_once_with(9)
         mock_logo.assert_called_once_with('logo-abc.png')
 
+    @patch('meosmip.services.delete_race_data')
+    @patch('ochecklist.models.OchecklistReport')
     @patch('results.services.delete_org_logo')
     @patch('results.services.CompetitionConfig')
     @patch('results.services.clear_competition')
     @patch('results.services.Mopcompetition')
     def test_logo_lu_avant_effacement_des_tables(
         self, MockComp, mock_clear, MockConfig, mock_logo,
+        MockOchecklist, mock_mip_delete,
     ):
         """Le nom du fichier logo vit dans mopCompetition : lu avant l'effacement."""
         vu = {}
@@ -353,12 +432,15 @@ class TestDeleteRace:
 
         mock_logo.assert_called_once_with('logo-def.png')
 
+    @patch('meosmip.services.delete_race_data')
+    @patch('ochecklist.models.OchecklistReport')
     @patch('results.services.delete_org_logo')
     @patch('results.services.CompetitionConfig')
     @patch('results.services.clear_competition')
     @patch('results.services.Mopcompetition')
     def test_sans_competition_ni_logo(
         self, MockComp, mock_clear, MockConfig, mock_logo,
+        MockOchecklist, mock_mip_delete,
     ):
         """Course jamais importée (aucune mopCompetition) : pas de plantage."""
         from results.services import delete_race

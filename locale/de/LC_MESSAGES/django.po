@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-19 21:43+0100\n"
+"POT-Creation-Date: 2026-12-03 09:02+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,7 +17,76 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: ochecklist/templates/ochecklist/base.html:13 results/templates/404.html:10
+#: meosmip/apps.py:8
+msgid "Relais MIP MeOS"
+msgstr "MIP-Weiterleitung MeOS"
+
+#: meosmip/models.py:15 meosmip/models.py:57 results/models.py:66
+#: results/models.py:77
+msgid "compétition"
+msgstr "Wettbewerb"
+
+#: meosmip/models.py:19
+msgid "relayer les DNS"
+msgstr "DNS weiterleiten"
+
+#: meosmip/models.py:21
+msgid "Relayer les statuts DNS de l'atelier de départ vers MeOS"
+msgstr "DNS-Status aus dem Startbereich an MeOS weiterleiten"
+
+#: meosmip/models.py:26 meosmip/models.py:89 results/models.py:326
+msgid "créée le"
+msgstr "erstellt am"
+
+#: meosmip/models.py:30
+msgid "mise à jour le"
+msgstr "aktualisiert am"
+
+#: meosmip/models.py:36
+msgid "configuration MIP"
+msgstr "MIP-Konfiguration"
+
+#: meosmip/models.py:37
+msgid "configurations MIP"
+msgstr "MIP-Konfigurationen"
+
+#: meosmip/models.py:53 meosmip/models.py:68
+msgid "puce"
+msgstr "SI-Karte"
+
+#: meosmip/models.py:54 meosmip/models.py:74
+msgid "statut"
+msgstr "Status"
+
+#: meosmip/models.py:58
+msgid "concurrent MeOS"
+msgstr "MeOS-Teilnehmer"
+
+#: meosmip/models.py:62
+msgid "type"
+msgstr "Typ"
+
+#: meosmip/models.py:80
+msgid "nom MeOS"
+msgstr "MeOS-Name"
+
+#: meosmip/models.py:85
+msgid "rapport O'checklist"
+msgstr "O'checklist-Bericht"
+
+#: meosmip/models.py:95
+msgid "livrée le"
+msgstr "geliefert am"
+
+#: meosmip/models.py:102
+msgid "mise à jour MIP"
+msgstr "MIP-Aktualisierung"
+
+#: meosmip/models.py:103
+msgid "mises à jour MIP"
+msgstr "MIP-Aktualisierungen"
+
+#: ochecklist/templates/ochecklist/base.html:27 results/templates/404.html:10
 #: results/templates/500.html:10
 #: results/templates/results/_breadcrumb_home_comp.html:13
 #: results/templates/results/competition_detail.html:10
@@ -38,13 +107,101 @@ msgstr ""
 msgid "Accueil"
 msgstr "Startseite"
 
-#: ochecklist/templates/ochecklist/base.html:19
+#: ochecklist/templates/ochecklist/base.html:28
+#: results/templates/results/race_import_iof.html:13
+#: results/templates/results/race_manage.html:26
+msgid "Gestion de course"
+msgstr "Wettkampf-Verwaltung"
+
+#: ochecklist/templates/ochecklist/base.html:36
 msgid "Rapport O'checklist"
 msgstr "O'checklist-Bericht"
 
-#: ochecklist/templates/ochecklist/base.html:21
+#: ochecklist/templates/ochecklist/base.html:39
 msgid "Rapport de l'atelier de départ"
 msgstr "Bericht aus dem Startbereich"
+
+#: ochecklist/templates/ochecklist/race_home.html:7
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:32
+#: results/templates/results/race_manage.html:251
+msgid "URL d'envoi O'checklist"
+msgstr "O'checklist-Upload-URL"
+
+#: ochecklist/templates/ochecklist/race_home.html:11
+msgid ""
+"Configurez cette URL dans l'application O'checklist. Elle est propre à cette "
+"course : les rapports reçus apparaîtront ci-dessous."
+msgstr ""
+"Tragen Sie diese URL in der O'checklist-App ein. Sie gehört zu diesem "
+"Wettkampf: die empfangenen Berichte erscheinen unten."
+
+#: ochecklist/templates/ochecklist/race_home.html:17
+#: results/templates/results/race_manage.html:241
+#: results/templates/results/race_manage.html:257
+#: results/templates/results/race_manage.html:273
+msgid "Copier l’URL"
+msgstr "URL kopieren"
+
+#: ochecklist/templates/ochecklist/race_home.html:27
+msgid "Rapports reçus"
+msgstr "Empfangene Berichte"
+
+#: ochecklist/templates/ochecklist/race_home.html:28
+#, python-format
+msgid "%(n)s rapport"
+msgid_plural "%(n)s rapports"
+msgstr[0] "%(n)s Bericht"
+msgstr[1] "%(n)s Berichte"
+
+#: ochecklist/templates/ochecklist/race_home.html:36
+msgid "Tout sélectionner"
+msgstr "Alle auswählen"
+
+#: ochecklist/templates/ochecklist/race_home.html:39
+msgid "Supprimer la sélection"
+msgstr "Auswahl löschen"
+
+#: ochecklist/templates/ochecklist/race_home.html:47
+#: ochecklist/templates/ochecklist/report_detail.html:17
+#: ochecklist/templates/ochecklist/runner_detail.html:100
+msgid "Événement"
+msgstr "Wettkampf"
+
+#: ochecklist/templates/ochecklist/race_home.html:48
+#: ochecklist/templates/ochecklist/report_detail.html:13
+#: ochecklist/templates/ochecklist/runner_detail.html:104
+msgid "Créateur"
+msgstr "Erstellt von"
+
+#: ochecklist/templates/ochecklist/race_home.html:49
+#: ochecklist/templates/ochecklist/report_detail.html:14
+#: ochecklist/templates/ochecklist/runner_detail.html:101
+msgid "Créé le"
+msgstr "Erstellt am"
+
+#: ochecklist/templates/ochecklist/race_home.html:50
+#: ochecklist/templates/ochecklist/report_detail.html:15
+#: ochecklist/templates/ochecklist/runner_detail.html:102
+msgid "Reçu le"
+msgstr "Empfangen am"
+
+#: ochecklist/templates/ochecklist/race_home.html:51
+msgid "Coureurs"
+msgstr "Läufer"
+
+#: ochecklist/templates/ochecklist/race_home.html:64
+msgid "Détail"
+msgstr "Details"
+
+#: ochecklist/templates/ochecklist/race_home.html:77
+msgid "Aucun rapport O'checklist reçu pour cette course."
+msgstr "Kein O'checklist-Bericht für diesen Wettkampf empfangen."
+
+#: ochecklist/templates/ochecklist/race_home.html:78
+msgid ""
+"Les rapports apparaîtront ici après réception de l'application O'checklist."
+msgstr ""
+"Die Berichte erscheinen hier, sobald die O'checklist-App sie übermittelt."
 
 #: ochecklist/templates/ochecklist/report_detail.html:8
 msgid "Rapport"
@@ -54,30 +211,6 @@ msgstr "Bericht"
 #: ochecklist/templates/ochecklist/runner_detail.html:103
 msgid "Version"
 msgstr "Version"
-
-#: ochecklist/templates/ochecklist/report_detail.html:13
-#: ochecklist/templates/ochecklist/report_list.html:29
-#: ochecklist/templates/ochecklist/runner_detail.html:104
-msgid "Créateur"
-msgstr "Erstellt von"
-
-#: ochecklist/templates/ochecklist/report_detail.html:14
-#: ochecklist/templates/ochecklist/report_list.html:30
-#: ochecklist/templates/ochecklist/runner_detail.html:101
-msgid "Créé le"
-msgstr "Erstellt am"
-
-#: ochecklist/templates/ochecklist/report_detail.html:15
-#: ochecklist/templates/ochecklist/report_list.html:31
-#: ochecklist/templates/ochecklist/runner_detail.html:102
-msgid "Reçu le"
-msgstr "Empfangen am"
-
-#: ochecklist/templates/ochecklist/report_detail.html:17
-#: ochecklist/templates/ochecklist/report_list.html:28
-#: ochecklist/templates/ochecklist/runner_detail.html:100
-msgid "Événement"
-msgstr "Wettkampf"
 
 #: ochecklist/templates/ochecklist/report_detail.html:26
 msgid "Résumé"
@@ -203,42 +336,10 @@ msgstr "Kommentar"
 msgid "Aucun coureur dans ce rapport."
 msgstr "Kein Läufer in diesem Bericht."
 
-#: ochecklist/templates/ochecklist/report_list.html:8
-msgid "Rapports reçus"
-msgstr "Empfangene Berichte"
-
-#: ochecklist/templates/ochecklist/report_list.html:9
-#, python-format
-msgid "%(n)s rapport"
-msgid_plural "%(n)s rapports"
-msgstr[0] "%(n)s Bericht"
-msgstr[1] "%(n)s Berichte"
-
-#: ochecklist/templates/ochecklist/report_list.html:17
-msgid "Tout sélectionner"
-msgstr "Alle auswählen"
-
-#: ochecklist/templates/ochecklist/report_list.html:20
-msgid "Supprimer la sélection"
-msgstr "Auswahl löschen"
-
-#: ochecklist/templates/ochecklist/report_list.html:32
-msgid "Coureurs"
-msgstr "Läufer"
-
-#: ochecklist/templates/ochecklist/report_list.html:45
-msgid "Détail"
-msgstr "Details"
-
-#: ochecklist/templates/ochecklist/report_list.html:58
-msgid "Aucun rapport O'checklist reçu."
-msgstr "Kein O'checklist-Bericht empfangen."
-
-#: ochecklist/templates/ochecklist/report_list.html:59
-msgid ""
-"Les rapports apparaîtront ici après réception de l'application O'checklist."
-msgstr ""
-"Die Berichte erscheinen hier, sobald die O'checklist-App sie übermittelt."
+#: ochecklist/templates/ochecklist/report_detail.html:149
+#: ochecklist/templates/ochecklist/runner_detail.html:116
+msgid "Tous les rapports"
+msgstr "Alle Berichte"
 
 #: ochecklist/templates/ochecklist/runner_detail.html:38
 msgctxt "ochecklist"
@@ -280,72 +381,155 @@ msgstr "Zugehöriger Bericht"
 msgid "Retour au rapport"
 msgstr "Zurück zum Bericht"
 
-#: ochecklist/views.py:349
+#: ochecklist/views.py:522
 #, python-format
 msgid "%(n)s rapport supprimé."
 msgid_plural "%(n)s rapports supprimés."
 msgstr[0] "%(n)s Bericht gelöscht."
 msgstr[1] "%(n)s Berichte gelöscht."
 
-#: results/admin.py:32 results/forms.py:86
+#: results/admin.py:47 results/forms.py:86
 #: results/templates/results/race_create.html:91
-#: results/templates/results/race_manage.html:255
+#: results/templates/results/race_manage.html:375
 msgid "Site web de l'organisateur"
 msgstr "Website des Veranstalters"
 
-#: results/admin.py:44 results/forms.py:122 results/forms.py:132
+#: results/admin.py:59 results/forms.py:122 results/forms.py:132
 #: results/templates/results/race_create.html:134
-#: results/templates/results/race_manage.html:296
+#: results/templates/results/race_manage.html:416
 msgid "Logo de l'organisateur"
 msgstr "Logo des Veranstalters"
 
-#: results/admin.py:47 results/templates/results/race_create.html:146
-#: results/templates/results/race_manage.html:327
+#: results/admin.py:62 results/templates/results/race_create.html:146
+#: results/templates/results/race_manage.html:447
 msgid "SVG, PNG ou JPEG — 2 Mo maximum."
 msgstr "SVG, PNG oder JPEG — maximal 2 MB."
 
-#: results/admin.py:81
+#: results/admin.py:96
 msgid "Logo actuel :"
 msgstr "Aktuelles Logo:"
 
-#: results/admin.py:141 results/templates/results/race_create.html:32
+#: results/admin.py:156 results/templates/results/race_create.html:32
 msgid "Informations de la course"
 msgstr "Angaben zum Wettkampf"
 
-#: results/admin.py:145
+#: results/admin.py:160
 msgid "Accès MeOS"
 msgstr "MeOS-Zugang"
 
-#: results/admin.py:179 results/templates/results/race_manage.html:170
+#: results/admin.py:215 results/templates/results/race_manage.html:181
 msgid "Compétition"
 msgstr "Wettbewerbsnummer"
 
-#: results/admin.py:186 results/forms.py:81 results/models.py:67
+#: results/admin.py:222 results/forms.py:81 results/models.py:67
 #: results/templates/results/competition_list.html:53
 msgid "Date"
 msgstr "Datum"
 
-#: results/admin.py:203
+#: results/admin.py:244
 #, python-format
 msgid ""
 "%(n)s lien(s) de gestion révoqué(s) — les clés API MeOS restent actives."
 msgstr ""
 "%(n)s Verwaltungslink(s) widerrufen — die MeOS-API-Schlüssel bleiben aktiv."
 
-#: results/admin.py:211
+#: results/admin.py:252
 msgid "Révoquer les liens de gestion privés"
 msgstr "Private Verwaltungslinks widerrufen"
 
-#: results/admin.py:228
+#: results/admin.py:264
+#, python-format
+msgid "%(n)s clé(s) API régénérée(s) — mettez à jour l'URL MIP dans MeOS."
+msgstr ""
+"%(n)s API-Schlüssel regeneriert — aktualisieren Sie die MIP-URL in MeOS."
+
+#: results/admin.py:271
+msgid "Régénérer les clés API MIP"
+msgstr "MIP-API-Schlüssel neu erzeugen"
+
+#: results/admin.py:284
+#, python-format
+msgid ""
+"%(n)s accès O'checklist régénéré(s) — mettez à jour l'application Android."
+msgstr ""
+"%(n)s O'checklist-Zugang/Zugänge regeneriert — aktualisieren Sie die Android-"
+"App."
+
+#: results/admin.py:291
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:94
+msgid "Régénérer les accès O'checklist"
+msgstr "O'checklist-Zugänge neu erzeugen"
+
+#: results/admin.py:302
+#, python-format
+msgid "%(n)s configuration(s) MIP supprimée(s) (relais DNS et file d'attente)."
+msgstr "%(n)s MIP-Konfiguration(en) gelöscht (DNS-Relais und Warteschlange)."
+
+#: results/admin.py:309
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:112
+msgid "Supprimer la configuration MIP"
+msgstr "MIP-Konfiguration löschen"
+
+#: results/admin.py:395
+#, python-format
+msgid "Clé API régénérée pour cid=%(cid)s — mettez à jour l'URL MIP dans MeOS."
+msgstr ""
+"API-Schlüssel für cid=%(cid)s neu erzeugt — aktualisieren Sie die MIP-URL in "
+"MeOS."
+
+#: results/admin.py:410
+#, python-format
+msgid "Lien de gestion généré pour cid=%(cid)s."
+msgstr "Verwaltungslink für cid=%(cid)s erzeugt."
+
+#: results/admin.py:425
+msgid "Lien de gestion régénéré pour cid=%(cid)s — l'ancien lien ne fonctionne plus."
+msgstr "Verwaltungslink für cid=%(cid)s neu erzeugt — der alte Link funktioniert nicht mehr."
+
+#: results/admin.py:441
+#, python-format
+msgid "Accès O'checklist générés pour cid=%(cid)s."
+msgstr "O'checklist-Zugänge für cid=%(cid)s erzeugt."
+
+#: results/admin.py:457
+#, python-format
+msgid ""
+"Accès O'checklist régénérés pour cid=%(cid)s — mettez à jour l'application "
+"Android."
+msgstr ""
+"O'checklist-Zugänge für cid=%(cid)s neu erzeugt — aktualisieren Sie die "
+"Android-App."
+
+#: results/admin.py:480
+#, python-format
+msgid "Relais DNS %(state)s pour cid=%(cid)s."
+msgstr "DNS-Relais %(state)s für cid=%(cid)s."
+
+#: results/admin.py:483
+msgid "activé"
+msgstr "aktiviert"
+
+#: results/admin.py:484
+msgid "désactivé"
+msgstr "deaktiviert"
+
+#: results/admin.py:501
+#, python-format
+msgid ""
+"Configuration MIP supprimée pour cid=%(cid)s (relais DNS et file d'attente)."
+msgstr ""
+"MIP-Konfiguration für cid=%(cid)s gelöscht (DNS-Relais und Warteschlange)."
+
+#: results/admin.py:522
 #, python-format
 msgid "Compétition supprimée pour cid=%(cid)s (%(name)s)."
 msgstr "Wettbewerb mit cid=%(cid)s (%(name)s) gelöscht."
 
-#: results/admin.py:247
+#: results/admin.py:541
 msgid "Logo de l'organisateur supprimé."
 msgstr "Organisator-Logo gelöscht."
 
-#: results/admin.py:253
+#: results/admin.py:547
 msgid "Aucun logo à supprimer."
 msgstr "Kein Logo zum Löschen vorhanden."
 
@@ -439,7 +623,7 @@ msgstr "Veranstalter / Verein"
 msgid "Course au score"
 msgstr "Punktelauf"
 
-#: results/forms.py:101 results/models.py:300
+#: results/forms.py:101 results/models.py:320
 msgid "Classer les coureurs par points puis par temps en cas d'égalité"
 msgstr "Läufer nach Punkten und bei Gleichstand nach Zeit klassieren"
 
@@ -1140,10 +1324,6 @@ msgctxt "mopstatus"
 msgid "Non participant"
 msgstr "Nicht teilnehmend"
 
-#: results/models.py:66 results/models.py:77
-msgid "compétition"
-msgstr "Wettbewerb"
-
 #: results/models.py:68
 msgid "organisateur"
 msgstr "Veranstalter"
@@ -1160,7 +1340,7 @@ msgstr "Wettbewerbe"
 msgid "nationalité"
 msgstr "Nationalität"
 
-#: results/models.py:268 results/models.py:323
+#: results/models.py:268 results/models.py:343
 msgid "gelée"
 msgstr "eingefroren"
 
@@ -1204,31 +1384,43 @@ msgstr "Verwaltungstoken"
 msgid "Secret du lien privé de gestion de la course"
 msgstr "Secret des privaten Verwaltungslinks für den Wettbewerb"
 
-#: results/models.py:299
+#: results/models.py:302
+msgid "jeton O'checklist"
+msgstr "O'checklist-Token"
+
+#: results/models.py:304
+msgid "Secret de la page et de l'URL d'envoi O'checklist de cette course"
+msgstr "Geheimnis der O'checklist-Seite und Upload-URL dieses Wettkampfs"
+
+#: results/models.py:312
+msgid "code O'checklist"
+msgstr "O'checklist-Code"
+
+#: results/models.py:314
+msgid "Code court de l'URL d'envoi, à saisir dans l'application Android"
+msgstr "Kurzer Code der Upload-URL, in der Android-App einzugeben"
+
+#: results/models.py:319
 msgid "course au score"
 msgstr "Punktelauf"
 
-#: results/models.py:306
-msgid "créée le"
-msgstr "erstellt am"
-
-#: results/models.py:312
+#: results/models.py:332
 msgid "configuration compétition"
 msgstr "Wettbewerbskonfiguration"
 
-#: results/models.py:313 results/tests/test_i18n.py:419
+#: results/models.py:333 results/tests/test_i18n.py:419
 msgid "configurations compétitions"
 msgstr "Wettbewerbskonfigurationen"
 
-#: results/models.py:325
+#: results/models.py:345
 msgid "supprimée"
 msgstr "gelöscht"
 
-#: results/models.py:327
+#: results/models.py:347
 msgid "masquée"
 msgstr "verborgen"
 
-#: results/race_views.py:180
+#: results/race_views.py:197
 msgid ""
 "Cochez la case de confirmation : l'import remplace tous les résultats "
 "existants."
@@ -1236,7 +1428,7 @@ msgstr ""
 "Aktivieren Sie das Bestätigungsfeld: Der Import ersetzt alle vorhandenen "
 "Ergebnisse."
 
-#: results/race_views.py:201
+#: results/race_views.py:218
 msgid ""
 "La course est gelée : aucun résultat n'a été importé. Dégèle-la dans MeOS "
 "avant de réessayer."
@@ -1244,7 +1436,7 @@ msgstr ""
 "Der Wettkampf ist eingefroren: Es wurden keine Ergebnisse importiert. Heben "
 "Sie die Sperre in MeOS auf, bevor Sie es erneut versuchen."
 
-#: results/race_views.py:216
+#: results/race_views.py:233
 #, python-format
 msgid ""
 "Résultats IOF importés : %(classes)d classe(s), %(competitors)d "
@@ -1253,15 +1445,15 @@ msgstr ""
 "IOF-Ergebnisse importiert: %(classes)d Klasse(n), %(competitors)d "
 "Teilnehmer, %(teams)d Mannschaft(en)."
 
-#: results/race_views.py:254
+#: results/race_views.py:271
 msgid "Formulaire invalide. Vérifiez les champs saisis."
 msgstr "Ungültiges Formular. Bitte die Eingaben prüfen."
 
-#: results/race_views.py:274
+#: results/race_views.py:291
 msgid "Conflit à la création. Réessayez une nouvelle fois."
 msgstr "Konflikt beim Erstellen. Bitte erneut versuchen."
 
-#: results/race_views.py:352
+#: results/race_views.py:392
 #, python-format
 msgid ""
 "Course « %(name)s » supprimée : résultats, clé API et lien de gestion "
@@ -1270,8 +1462,8 @@ msgstr ""
 "Wettkampf „%(name)s“ gelöscht: Ergebnisse, API-Schlüssel und Verwaltungslink "
 "entfernt."
 
-#: results/services.py:483 results/services.py:491 results/services.py:612
-#: results/services.py:629 results/templates/results/_split_detail_row.html:2
+#: results/services.py:545 results/services.py:553 results/services.py:674
+#: results/services.py:691 results/templates/results/_split_detail_row.html:2
 #: results/templates/results/_split_detail_row.html:35
 #: results/templates/results/competitor_detail.html:74
 #: results/templates/results/competitor_detail.html:136
@@ -1284,17 +1476,17 @@ msgstr ""
 msgid "Arrivée"
 msgstr "Ziel"
 
-#: results/services.py:668
+#: results/services.py:730
 #, python-format
 msgid "au poste %(ctrls)s"
 msgstr "an Kontrolle %(ctrls)s"
 
-#: results/services.py:670
+#: results/services.py:732
 #, python-format
 msgid "aux postes %(ctrls)s"
 msgstr "an Kontrollpunkten %(ctrls)s"
 
-#: results/services.py:672
+#: results/services.py:734
 #, python-format
 msgid ""
 "%(n)s coureur a des temps négatifs %(postes)s : probable boîtier mal "
@@ -1309,11 +1501,11 @@ msgstr[1] ""
 "%(n)s Läufer haben negative Zeiten %(postes)s: vermutlich nicht "
 "synchronisiertes Kontrollgerät."
 
-#: results/services.py:678
+#: results/services.py:740
 msgid "Temps négatif : boîtier probablement mal synchronisé"
 msgstr "Negative Zeit: Kontrollgerät wahrscheinlich nicht synchronisiert"
 
-#: results/services.py:682
+#: results/services.py:744
 msgid ""
 "1 coureur a un temps négatif : probable carte SI non effacée (problème "
 "d'effacement de doigts)."
@@ -1321,11 +1513,11 @@ msgstr ""
 "1 Läufer hat eine negative Zeit: vermutlich eine nicht gelöschte SI-Karte "
 "(Löschproblem)."
 
-#: results/services.py:685
+#: results/services.py:747
 msgid "Temps négatif : carte SI probablement non effacée"
 msgstr "Negative Zeit: SI-Karte vermutlich nicht gelöscht"
 
-#: results/services.py:689
+#: results/services.py:751
 #, python-format
 msgid ""
 "%(n)s coureur a des temps négatifs sur des postes différents : probables "
@@ -1340,7 +1532,7 @@ msgstr[1] ""
 "%(n)s Läufer haben negative Zeiten an verschiedenen Kontrollpunkten: "
 "vermutlich nicht gelöschte SI-Karten (Löschproblem)."
 
-#: results/services.py:695
+#: results/services.py:757
 msgid ""
 "Temps négatifs sur des postes différents : cartes SI probablement non "
 "effacées"
@@ -1393,6 +1585,123 @@ msgid ""
 msgstr ""
 "Ein unerwartetes Problem ist auf dem Server aufgetreten. Bitte versuchen Sie "
 "es in wenigen Augenblicken erneut."
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:3
+msgid "Régénérer le lien de gestion ? L'ancien lien ne fonctionnera plus."
+msgstr "Verwaltungslink neu generieren? Der alte Link funktioniert dann nicht mehr."
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:4
+msgid "Régénérer la clé API ? L'ancienne URL MIP ne fonctionnera plus."
+msgstr "API-Schlüssel neu erzeugen? Die alte MIP-URL funktioniert nicht mehr."
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:5
+msgid ""
+"Régénérer les accès O'checklist ? L'ancienne page et l'ancienne URL d'envoi "
+"ne fonctionneront plus."
+msgstr ""
+"O'checklist-Zugänge neu erzeugen? Die alte Seite und die alte Upload-URL "
+"funktionieren nicht mehr."
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:6
+msgid ""
+"Supprimer la configuration MIP de cette course ? Le relais DNS et la file "
+"d'attente seront effacés."
+msgstr ""
+"MIP-Konfiguration dieses Wettbewerbs löschen? DNS-Relais und Warteschlange "
+"werden gelöscht."
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:9
+msgid "MIP et O'checklist"
+msgstr "MIP und O'checklist"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:12
+msgid "Lien de gestion"
+msgstr "Verwaltungslink"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:17
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:27
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:37
+msgid "Non généré"
+msgstr "Nicht erzeugt"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:22
+msgid "Page de suivi O'checklist"
+msgstr "O'checklist-Verfolgungsseite"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:42
+#: results/templates/results/race_manage.html:267
+msgid "URL du serveur MIP"
+msgstr "MIP-Server-URL"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:46
+msgid "URL générique : MeOS doit envoyer les en-têtes Pwd/Competition."
+msgstr "Generische URL: MeOS muss die Header Pwd/Competition senden."
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:51
+msgid "Configuration MIP"
+msgstr "MIP-Konfiguration"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:54
+msgid "Configurée"
+msgstr "Konfiguriert"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:56
+msgid "Par défaut"
+msgstr "Standard"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:60
+msgid "Ouvrir dans l'admin"
+msgstr "Im Admin öffnen"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:62
+msgid "Créer dans l'admin"
+msgstr "Im Admin anlegen"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:68
+msgid "File MIP"
+msgstr "MIP-Warteschlange"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:70
+#, python-format
+msgid "%(n)s mise à jour en attente"
+msgid_plural "%(n)s mises à jour en attente"
+msgstr[0] "%(n)s Aktualisierung ausstehend"
+msgstr[1] "%(n)s Aktualisierungen ausstehend"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:71
+msgid "Voir la file"
+msgstr "Warteschlange anzeigen"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:79
+msgid "Générer le lien de gestion"
+msgstr "Verwaltungslink erzeugen"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:84
+#: results/templates/results/race_manage.html:99
+msgid "Régénérer le lien de gestion"
+msgstr "Verwaltungslink neu generieren"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:89
+msgid "Générer les accès O'checklist"
+msgstr "O'checklist-Zugänge erzeugen"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:99
+msgid "Régénérer la clé API"
+msgstr "API-Schlüssel neu erzeugen"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:99
+msgid "Générer la clé API"
+msgstr "API-Schlüssel erzeugen"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:103
+#: results/templates/results/race_manage.html:298
+msgid "Désactiver le relais DNS"
+msgstr "DNS-Weiterleitung deaktivieren"
+
+#: results/templates/admin/results/competitionconfig/_mip_panel.html:107
+#: results/templates/results/race_manage.html:303
+msgid "Activer le relais DNS"
+msgstr "DNS-Weiterleitung aktivieren"
 
 #: results/templates/admin/results/competitionconfig/change_list.html:9
 #: results/tests/test_i18n.py:438
@@ -1537,8 +1846,8 @@ msgstr "IOF-Data-Standard-v3-Datei"
 #: results/templates/results/meos_checker.html:49
 #: results/templates/results/race_create.html:140
 #: results/templates/results/race_create.html:144
-#: results/templates/results/race_manage.html:320
-#: results/templates/results/race_manage.html:324
+#: results/templates/results/race_manage.html:440
+#: results/templates/results/race_manage.html:444
 #: results/templates/results/verifie_moi.html:57
 #: results/templates/results/verifie_moi.html:61
 msgid "Aucun fichier choisi"
@@ -1547,7 +1856,7 @@ msgstr "Keine Datei ausgewählt"
 #: results/templates/results/_iof_import_panel.html:66
 #: results/templates/results/meos_checker.html:47
 #: results/templates/results/race_create.html:142
-#: results/templates/results/race_manage.html:322
+#: results/templates/results/race_manage.html:442
 #: results/templates/results/verifie_moi.html:59
 msgid "Choisir un fichier"
 msgstr "Datei auswählen"
@@ -1654,7 +1963,7 @@ msgid "Plusieurs coureurs concernés sur ce poste"
 msgstr "Mehrere Läufer betroffen auf dieser Kontrolle"
 
 #: results/templates/results/_result_filters_bar.html:10
-#: results/templates/results/base.html:215
+#: results/templates/results/base.html:210
 #: results/templates/results/relay_results.html:51
 msgid "Masquer abandons"
 msgstr "Aufgegebene ausblenden"
@@ -1842,33 +2151,29 @@ msgstr "Auslosungsprüfer"
 msgid "Vérifie moi (CSV)"
 msgstr "Vérifie moi (CSV)"
 
-#: results/templates/results/base.html:139
-msgid "Atelier Départ"
-msgstr "Startbereich"
-
-#: results/templates/results/base.html:145
+#: results/templates/results/base.html:140
 #: results/templates/results/markdown_content.html:11
 #: results/templates/results/tuto.html:11
 msgid "Tutoriels"
 msgstr "Tutorials"
 
-#: results/templates/results/base.html:174
+#: results/templates/results/base.html:169
 msgid "Données MeOS"
 msgstr "MeOS-Daten"
 
-#: results/templates/results/base.html:176
+#: results/templates/results/base.html:171
 msgid "Hébergé par"
 msgstr "Gehostet von"
 
-#: results/templates/results/base.html:186
+#: results/templates/results/base.html:181
 msgid "Retour en haut de page"
 msgstr "Zurück zum Seitenanfang"
 
-#: results/templates/results/base.html:186
+#: results/templates/results/base.html:181
 msgid "Retour en haut"
 msgstr "Nach oben"
 
-#: results/templates/results/base.html:211
+#: results/templates/results/base.html:206
 #: results/templates/results/class_results.html:118
 #: results/templates/results/course_results.html:81
 #: results/templates/results/org_results.html:46
@@ -1876,7 +2181,7 @@ msgstr "Nach oben"
 msgid "1er"
 msgstr "1."
 
-#: results/templates/results/base.html:212
+#: results/templates/results/base.html:207
 #: results/templates/results/class_results.html:119
 #: results/templates/results/course_results.html:82
 #: results/templates/results/org_results.html:48
@@ -1884,7 +2189,7 @@ msgstr "1."
 msgid "2e"
 msgstr "2."
 
-#: results/templates/results/base.html:213
+#: results/templates/results/base.html:208
 #: results/templates/results/class_results.html:120
 #: results/templates/results/course_results.html:83
 #: results/templates/results/org_results.html:50
@@ -1892,7 +2197,7 @@ msgstr "2."
 msgid "3e"
 msgstr "3."
 
-#: results/templates/results/base.html:214
+#: results/templates/results/base.html:209
 msgid "Afficher abandons"
 msgstr "Aufgegebene einblenden"
 
@@ -3222,17 +3527,17 @@ msgstr ""
 "        werden automatisch erzeugt."
 
 #: results/templates/results/race_create.html:55
-#: results/templates/results/race_manage.html:222
+#: results/templates/results/race_manage.html:342
 msgid "Nom de la course *"
 msgstr "Name des Wettkampfs *"
 
 #: results/templates/results/race_create.html:67
-#: results/templates/results/race_manage.html:233
+#: results/templates/results/race_manage.html:353
 msgid "Date *"
 msgstr "Datum *"
 
 #: results/templates/results/race_create.html:79
-#: results/templates/results/race_manage.html:244
+#: results/templates/results/race_manage.html:364
 msgid "Organisateur / club *"
 msgstr "Veranstalter / Verein *"
 
@@ -3292,11 +3597,6 @@ msgstr ""
 msgid "Importer des résultats IOF"
 msgstr "IOF-Ergebnisse importieren"
 
-#: results/templates/results/race_import_iof.html:13
-#: results/templates/results/race_manage.html:26
-msgid "Gestion de course"
-msgstr "Wettkampf-Verwaltung"
-
 #: results/templates/results/race_manage.html:36
 #, python-format
 msgid "CID interne : %(cid)s"
@@ -3330,7 +3630,23 @@ msgstr "Angaben zum Wettkampf aktualisiert."
 msgid "Résultats IOF importés : les anciens résultats ont été remplacés."
 msgstr "IOF-Ergebnisse importiert: Die bisherigen Ergebnisse wurden ersetzt."
 
+#: results/templates/results/race_manage.html:70
+msgid "Nouvelle URL O'checklist générée."
+msgstr "Neue O'checklist-URL erzeugt."
+
 #: results/templates/results/race_manage.html:71
+msgid ""
+"L'ancienne page et l'ancienne URL d'envoi ne fonctionnent plus : mettez à "
+"jour l'application."
+msgstr ""
+"Die alte Seite und die alte Upload-URL funktionieren nicht mehr: "
+"Aktualisieren Sie die App."
+
+#: results/templates/results/race_manage.html:76
+msgid "Réglage du relais DNS enregistré."
+msgstr "DNS-Weiterleitung gespeichert."
+
+#: results/templates/results/race_manage.html:82
 msgid ""
 "Ce lien est <strong>privé</strong> : toute personne qui le possède peut\n"
 "  afficher la clé API et la régénérer. Conservez-le précieusement (avec la\n"
@@ -3341,26 +3657,22 @@ msgstr ""
 "(mit dem\n"
 "  unten gedruckten Datenblatt)."
 
-#: results/templates/results/race_manage.html:78
+#: results/templates/results/race_manage.html:89
 msgid "Copier le lien de gestion"
 msgstr "Verwaltungslink kopieren"
 
-#: results/templates/results/race_manage.html:83
+#: results/templates/results/race_manage.html:94
 msgid "Régénérer le lien de gestion ? L\\'ancien lien ne fonctionnera plus."
 msgstr ""
 "Verwaltungslink neu generieren? Dann geht\\'s mit dem alten Link nicht mehr."
 
-#: results/templates/results/race_manage.html:88
-msgid "Régénérer le lien de gestion"
-msgstr "Verwaltungslink neu generieren"
-
-#: results/templates/results/race_manage.html:96
-#: results/templates/results/race_manage.html:102
+#: results/templates/results/race_manage.html:107
+#: results/templates/results/race_manage.html:113
 #: results/tests/test_i18n.py:446
 msgid "Méthode de saisie des résultats"
 msgstr "Methode der Ergebnisübermittlung"
 
-#: results/templates/results/race_manage.html:100
+#: results/templates/results/race_manage.html:111
 msgid ""
 "Choisissez la méthode utilisée pour transmettre les résultats de cette "
 "course. Seul le panneau correspondant est affiché."
@@ -3368,92 +3680,155 @@ msgstr ""
 "Wählen Sie die Methode, mit der die Ergebnisse dieses Wettkampfs übermittelt "
 "werden. Nur das entsprechende Feld wird angezeigt."
 
-#: results/templates/results/race_manage.html:106
+#: results/templates/results/race_manage.html:117
 msgid "MeOS (MOP)"
 msgstr "MeOS (MOP)"
 
-#: results/templates/results/race_manage.html:111
+#: results/templates/results/race_manage.html:122
 #: results/tests/test_i18n.py:447
 msgid "Fichier IOF XML"
 msgstr "IOF-XML-Datei"
 
-#: results/templates/results/race_manage.html:122
+#: results/templates/results/race_manage.html:133
 msgid "Importer un fichier IOF"
 msgstr "IOF-Datei importieren"
 
-#: results/templates/results/race_manage.html:132
+#: results/templates/results/race_manage.html:143
 msgid "Paramètres à saisir dans MeOS"
 msgstr "In MeOS einzutragende Parameter"
 
-#: results/templates/results/race_manage.html:135
+#: results/templates/results/race_manage.html:146
 msgid "Imprimer / PDF"
 msgstr "Drucken / PDF"
 
-#: results/templates/results/race_manage.html:144
+#: results/templates/results/race_manage.html:155
 msgid "URL d'envoi"
 msgstr "Sende-URL"
 
-#: results/templates/results/race_manage.html:150
+#: results/templates/results/race_manage.html:161
 msgid "Copier l'URL"
 msgstr "URL kopieren"
 
-#: results/templates/results/race_manage.html:163
+#: results/templates/results/race_manage.html:174
 msgid "Copier la clé"
 msgstr "Schlüssel kopieren"
 
-#: results/templates/results/race_manage.html:171
+#: results/templates/results/race_manage.html:182
 msgid "laisser vide"
 msgstr "leer lassen"
 
-#: results/templates/results/race_manage.html:174
+#: results/templates/results/race_manage.html:185
 msgid "Compression ZIP"
 msgstr "ZIP-Kompression"
 
-#: results/templates/results/race_manage.html:175
+#: results/templates/results/race_manage.html:186
 msgid "Désactivée"
 msgstr "Deaktiviert"
 
-#: results/templates/results/race_manage.html:178
+#: results/templates/results/race_manage.html:189
 msgid "Intervalle"
 msgstr "Intervall"
 
-#: results/templates/results/race_manage.html:179
+#: results/templates/results/race_manage.html:190
 msgid "0 seconde"
 msgstr "0 Sekunden"
 
-#: results/templates/results/race_manage.html:182
+#: results/templates/results/race_manage.html:193
 msgid "Format"
 msgstr "Format"
 
-#: results/templates/results/race_manage.html:191
+#: results/templates/results/race_manage.html:202
 msgid ""
 "Régénérer la clé API ? L\\'ancienne clé deviendra immédiatement invalide."
 msgstr ""
 "API-Schlüssel neu generieren? Danach ist\\'s mit dem alten Schlüssel vorbei "
 "— er wird sofort ungültig."
 
-#: results/templates/results/race_manage.html:195
+#: results/templates/results/race_manage.html:206
 msgid "Régénérer la clé"
 msgstr "Schlüssel neu erzeugen"
 
-#: results/templates/results/race_manage.html:212
+#: results/templates/results/race_manage.html:224
+msgid "Atelier de départ (O'checklist)"
+msgstr "Startbereich (O'checklist)"
+
+#: results/templates/results/race_manage.html:228
+msgid ""
+"L'application O'checklist envoie les pointages et changements de puce à "
+"cette course.\n"
+"      Les puces modifiées sont relayées vers MeOS par le protocole MIP ; le "
+"relais des DNS est optionnel."
+msgstr ""
+"Die O'checklist-App sendet Abhaken und SI-Kartenwechsel an diesen Wettkampf. "
+"Geänderte SI-Karten werden über MIP an MeOS weitergeleitet; die DNS-"
+"Weiterleitung ist optional."
+
+#: results/templates/results/race_manage.html:235
+msgid "Page de suivi"
+msgstr "Übersichtsseite"
+
+#: results/templates/results/race_manage.html:262
+msgid "URL courte, à saisir dans l'application O'checklist."
+msgstr "Kurze URL zur Eingabe in der O'checklist-App."
+
+#: results/templates/results/race_manage.html:278
+msgid ""
+"À saisir comme adresse du serveur MIP dans MeOS. Aucun mot de passe n'est "
+"nécessaire : l'URL est secrète."
+msgstr ""
+"Als Adresse des MIP-Servers in MeOS eingeben. Kein Passwort nötig: die URL "
+"ist geheim."
+
+#: results/templates/results/race_manage.html:283
+msgid "Relais des DNS"
+msgstr "DNS-Weiterleitung"
+
+#: results/templates/results/race_manage.html:287
+msgid "Activé"
+msgstr "Aktiviert"
+
+#: results/templates/results/race_manage.html:289
+msgid "Désactivé"
+msgstr "Deaktiviert"
+
+#: results/templates/results/race_manage.html:309
+msgid ""
+"Quand il est activé, un DNS est transmis à MeOS et effacé dès que le coureur "
+"prend le départ."
+msgstr ""
+"Wenn aktiviert, wird ein DNS an MeOS gesendet und gelöscht, sobald der "
+"Läufer startet."
+
+#: results/templates/results/race_manage.html:317
+msgid ""
+"Régénérer l'URL O'checklist ? L'ancienne page et l'ancienne URL d'envoi ne "
+"fonctionneront plus."
+msgstr ""
+"O'checklist-URL neu erzeugen? Die alte Seite und die alte Upload-URL "
+"funktionieren dann nicht mehr."
+
+#: results/templates/results/race_manage.html:324
+msgid "Régénérer l'URL O'checklist"
+msgstr "O'checklist-URL neu erzeugen"
+
+#: results/templates/results/race_manage.html:332
 msgid "Modifier l'événement"
 msgstr "Wettkampf bearbeiten"
 
-#: results/templates/results/race_manage.html:337
+#: results/templates/results/race_manage.html:457
 msgid "Enregistrer les modifications"
 msgstr "Änderungen speichern"
 
-#: results/templates/results/race_manage.html:341
+#: results/templates/results/race_manage.html:461
 msgid "Créer une autre course"
 msgstr "Weiteren Wettkampf erstellen"
 
-#: results/templates/results/race_manage.html:352
+#: results/templates/results/race_manage.html:472
 #: results/tests/test_i18n.py:448
 msgid "Zone de danger"
 msgstr "Gefahrenzone"
 
-#: results/templates/results/race_manage.html:356
+#: results/templates/results/race_manage.html:476
 msgid ""
 "La suppression est définitive : résultats, clé API et lien de gestion seront "
 "effacés. Cette action est irréversible."
@@ -3461,7 +3836,7 @@ msgstr ""
 "Das Löschen ist endgültig: Ergebnisse, API-Schlüssel und Verwaltungslink "
 "werden gelöscht. Diese Aktion kann nicht rückgängig gemacht werden."
 
-#: results/templates/results/race_manage.html:359
+#: results/templates/results/race_manage.html:479
 msgid ""
 "Supprimer définitivement cette course ? Toutes les données seront effacées "
 "(résultats, clé API, lien de gestion) et ce lien ne fonctionnera plus. "
@@ -3471,7 +3846,7 @@ msgstr ""
 "API-Schlüssel, Verwaltungslink) und dieser Link funktioniert nicht mehr. "
 "Diese Aktion kann nicht rückgängig gemacht werden."
 
-#: results/templates/results/race_manage.html:363
+#: results/templates/results/race_manage.html:483
 msgid "Supprimer la course"
 msgstr "Wettkampf löschen"
 
@@ -3964,6 +4339,12 @@ msgstr "Passwort ändern"
 msgid "Log out"
 msgstr "Abmelden"
 
+#~ msgid "Personnalisée"
+#~ msgstr "Angepasst"
+
+#~ msgid "Atelier Départ"
+#~ msgstr "Startbereich"
+
 #~ msgid "Rg"
 #~ msgstr "Rg"
 
@@ -3990,3 +4371,90 @@ msgstr "Abmelden"
 
 #~ msgid "coureur"
 #~ msgstr "Läufer"
+
+msgid "Graphe des postes"
+msgstr "Kontrollkarte"
+
+msgid "Temps perdus"
+msgstr "Verlorene Zeit"
+
+msgid "Efficacité"
+msgstr "Effizienz"
+
+msgid "Trier par"
+msgstr "Sortieren nach"
+
+msgid "Score (classement)"
+msgstr "Punkte (Platzierung)"
+
+msgid "Temps perdu cumulé"
+msgstr "Kumulierter Zeitverlust"
+
+msgid "Légende"
+msgstr "Legende"
+
+msgid "meilleur"
+msgstr "Beste"
+
+msgid "seul sur le déroulé"
+msgstr "einziger Läufer auf diesem Abschnitt"
+
+msgid "non parcouru"
+msgstr "nicht gelaufen"
+
+msgid "Perte cumulée"
+msgstr "Kum. Verlust"
+
+msgid "Déroulé"
+msgstr "Abschnitt (Start→Ziel)"
+
+msgid "Meilleur temps"
+msgstr "Bestzeit"
+
+msgid "médian"
+msgstr "Median"
+
+msgid "Points / min"
+msgstr "Punkte / min"
+
+msgid "rang"
+msgstr "Rang"
+
+msgid "Déroulé non parcouru"
+msgstr "Von diesem Läufer nicht gelaufener Abschnitt"
+
+msgid "Seul coureur sur ce déroulé : pas de temps de référence"
+msgstr "Einziger Läufer auf diesem Abschnitt: keine Referenzzeit"
+
+msgid "Graphe des postes parcourus"
+msgstr "Karte der gelaufenen Kontrollen"
+
+msgid "Chaque colonne est un déroulé (poste de départ → poste d'arrivée) réellement parcouru. La valeur d'une cellule est le temps perdu en secondes par rapport au meilleur temps de ce déroulé ; aucune comparaison de temps brut n'est faite entre déroulés différents. Les déroulés parcourus par un seul coureur affichent leur temps brut sans référence."
+msgstr "Jede Spalte ist ein tatsächlich gelaufener Abschnitt (Start- → Zielposten). Eine Zelle zeigt den Zeitverlust in Sekunden gegenüber der Bestzeit dieses Abschnitts; Rohzeiten verschiedener Abschnitte werden nie verglichen. Abschnitte, die nur ein Läufer absolviert hat, zeigen ihre Rohzeit ohne Referenz."
+
+msgid "Arcs = déroulés réellement parcourus par au moins un coureur (un tronçon parcouru dans les deux sens forme deux arcs). L'épaisseur d'un arc est proportionnelle au nombre de coureurs l'ayant parcouru ; le libellé indique le meilleur temps et le temps médian. Cliquez sur un arc pour ouvrir la heatmap des temps perdus sur ce tronçon."
+msgstr "Pfeile = tatsächlich von mindestens einem Läufer gelaufene Abschnitte (in beiden Richtungen gelaufen = zwei Pfeile). Die Pfeildicke ist proportional zur Läuferzahl; die Beschriftung zeigt Best- und Medianzeit. Klick auf einen Pfeil öffnet die Zeitverlust-Heatmap für diesen Abschnitt."
+
+msgid "Classement de la course au score (points décroissants, puis temps) avec le rapport points/temps en points par minute, métrique indépendante de l'ordre dans lequel les postes ont été visités."
+msgstr "Wertungslauf-Platzierung (Punkte absteigend, dann Zeit) mit dem Verhältnis Punkte/Zeit in Punkten pro Minute, eine Metrik unabhängig von der Reihenfolge der angelaufenen Posten."
+
+msgid "{{ n }} coureur"
+msgid_plural "{{ n }} coureurs"
+msgstr[0] "{{ n }} Läufer"
+msgstr[1] "{{ n }} Läufer"
+
+msgid "{{ n }} poste"
+msgid_plural "{{ n }} postes"
+msgstr[0] "{{ n }} Posten"
+msgstr[1] "{{ n }} Posten"
+
+msgid "{{ n }} déroulé"
+msgid_plural "{{ n }} déroulés"
+msgstr[0] "{{ n }} Abschnitt"
+msgstr[1] "{{ n }} Abschnitte"
+
+msgid "Pénalité"
+msgstr "Strafe"
+
+msgid "Classer les coureurs par points puis par temps en cas d'égalité. Repli uniquement : si le MOP envoie usescore=\"true\" sur une catégorie, c'est cette valeur qui fait foi."
+msgstr "Läufer nach Punkten, bei Gleichstand nach Zeit sortieren. Nur Rückfall: sendet das MOP usescore=\"true\" für eine Kategorie, gilt dieser Wert."

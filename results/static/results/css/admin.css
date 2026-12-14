@@ -415,8 +415,9 @@ label {
   border-bottom-color: var(--co-border-soft);
 }
 
-/* Champs longs de la configuration compétition : site de l'organisateur,
-   lien Livelox, clé API, jeton de gestion. */
+/* Champs longs de la configuration compétition : organisateur, site de
+   l'organisateur, lien Livelox, clé API, jeton de gestion. */
+.form-row.field-organizer input,
 .form-row.field-homepage input,
 .form-row.field-livelox input,
 .form-row.field-api_key input,
@@ -496,7 +497,8 @@ fieldset .inline-heading {
 
 /* Boutons de suppression (change_form CompetitionConfig). */
 .submit-row .co-danger-btn,
-.co-fieldset-actions .co-danger-btn {
+.co-fieldset-actions .co-danger-btn,
+.co-mip-actions .co-danger-btn {
   background: var(--co-warn);
   color: #fff;
 }
@@ -508,7 +510,8 @@ fieldset .inline-heading {
 }
 
 .submit-row .co-danger-btn:hover,
-.co-fieldset-actions .co-danger-btn:hover {
+.co-fieldset-actions .co-danger-btn:hover,
+.co-mip-actions .co-danger-btn:hover {
   background: #a71d2a;
 }
 
@@ -602,7 +605,97 @@ body.login {
   background: var(--co-green-dark);
 }
 
-/* ══ 14. Pied de page et divers ═════════════════════════════════════════════ */
+/* ══ 14. Panneau MIP / O'checklist de la fiche course ═══════════════════════ */
+
+.co-mip-panel {
+  margin-top: 1.5rem;
+}
+
+.co-mip-links {
+  display: grid;
+  gap: .55rem;
+  padding: .25rem 1rem 1rem;
+}
+
+.co-mip-line {
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) 1fr;
+  gap: 1rem;
+  align-items: baseline;
+  padding: .45rem 0;
+  border-bottom: 1px solid var(--co-border);
+}
+
+.co-mip-line:last-child {
+  border-bottom: none;
+}
+
+.co-mip-label {
+  color: var(--co-text-muted);
+  font-weight: 600;
+}
+
+.co-mip-value {
+  overflow-wrap: anywhere;
+}
+
+.co-mip-value a {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .82rem;
+}
+
+.co-mip-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .82rem;
+  overflow-wrap: anywhere;
+}
+
+.co-mip-note {
+  display: block;
+  color: var(--co-text-muted);
+  font-size: .8rem;
+  margin-top: .2rem;
+}
+
+.co-mip-badge {
+  display: inline-block;
+  background: var(--co-ok-bg);
+  color: var(--co-ok-text);
+  border-radius: 999px;
+  font-size: .75rem;
+  font-weight: 700;
+  padding: .1rem .55rem;
+  margin-inline-end: .5rem;
+}
+
+.co-mip-badge-muted {
+  background: var(--co-surface-2);
+  color: var(--co-text-muted);
+}
+
+.co-mip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: .25rem 1rem 1.1rem;
+}
+
+.co-mip-actions .button,
+.co-mip-actions .co-danger-btn {
+  margin: 0;
+}
+
+/* Django applique « form .button » (padding 2px 3px, graisse normale) aux
+   <button>, contrairement aux <input type="submit"> de la barre
+   d'enregistrement. On rétablit le même gabarit pour que les boutons du
+   panneau aient exactement la même taille et la même graisse. */
+.co-mip-actions button.button {
+  padding: 10px 15px;
+  font-weight: 600;
+  line-height: normal;
+}
+
+/* ══ 15. Pied de page et divers ═════════════════════════════════════════════ */
 
 /* site.css habille le <footer> du site : l'admin n'en a pas (à vide, masqué). */
 footer {
@@ -621,7 +714,7 @@ body.popup #content {
   padding: 1rem;
 }
 
-/* ══ 15. Mode sombre ════════════════════════════════════════════════════════
+/* ══ 16. Mode sombre ════════════════════════════════════════════════════════
    La palette suit les tokens --co-* (site.css). Ne restent que les couleurs
    figées par l'admin lui-même. */
 

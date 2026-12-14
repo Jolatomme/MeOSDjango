@@ -29,6 +29,7 @@ from django.utils.translation import gettext
 from django.utils.translation import ngettext
 
 from .mop_receiver import clear_competition
+from .utils import generate_ochecklist_code, generate_race_secret
 
 logger = logging.getLogger(__name__)
 
@@ -54,13 +55,28 @@ def competition_visible(cid):
     return not cfg.deleted and cfg.visible
 
 
-def is_score_race(cid):
-    """True si la compétition est configurée comme course au score.
+def is_score_race(cid, cls_id=None):
+    """True si la compétition (ou la catégorie) est une course au score.
 
-    Une course sans ligne de configuration (créée directement dans MeOS) est
-    une course classique. En cas d'erreur DB, on reste sur le classement
-    habituel par temps plutôt que de casser l'affichage des résultats.
+    La course au score est définie **par catégorie** : attribut MOP
+    ``usescore="true"`` sur ``<cls>``. ``cls_id`` permet de tester une
+    catégorie précise ; sans ``cls_id`` (ou si la classe est inconnue),
+    on retombe sur la configuration manuelle ``CompetitionConfig.score_race``
+    (courses créées avant l'attribut MOP).
+
+    En cas d'erreur DB, on reste sur le classement habituel par temps plutôt
+    que de casser l'affichage des résultats.
     """
+    if cls_id is not None and isinstance(cls_id, int):
+        try:
+            cls = Mopclass.objects.filter(cid=cid, id=cls_id).first()
+            if cls is not None:
+                return bool(cls.usescore)
+        except Exception:
+            logger.warning(
+                "is_score_race(%s, cls=%s) : erreur DB mopClass, repli config",
+                cid, cls_id, exc_info=True,
+            )
     try:
         config = CompetitionConfig.objects.filter(cid=cid).first()
     except Exception:
@@ -78,10 +94,6 @@ def slugify_no_prefix(value, separator='-'):
 
 
 # ─── Courses — création / clés API ─────────────────────────────────────────────
-
-def generate_race_secret():
-    """Génère un secret aléatoire indevinable (clé API ou jeton de gestion)."""
-    return secrets.token_urlsafe(32)
 
 
 # ─── Logos d'organisateur (fichiers dans settings.ORG_LOGO_DIR) ───────────────
@@ -155,6 +167,8 @@ def create_race(*, name, date, organizer, homepage='', livelox='', logo='',
                     cid=cid,
                     api_key=generate_race_secret(),
                     manage_token=generate_race_secret(),
+                    ochecklist_token=generate_race_secret(),
+                    ochecklist_code=generate_ochecklist_code(),
                     visible=True,
                     frozen=False,
                     deleted=False,
@@ -195,6 +209,61 @@ def regenerate_manage_token(config):
     return config.manage_token
 
 
+def ensure_manage_token(config):
+    """Garantit qu'une course possède un lien de gestion privé.
+
+    Les configurations créées directement dans l'admin (ou importées de
+    MeOS) peuvent avoir un jeton vide : on le génère à la demande.
+    """
+    if not getattr(config, 'manage_token', None):
+        config.manage_token = generate_race_secret()
+        config.save(update_fields=['manage_token'])
+        logger.info(
+            "ensure_manage_token: lien de gestion généré pour cid=%s",
+            config.cid,
+        )
+    return config.manage_token
+
+
+def ensure_ochecklist_credentials(config):
+    """Garantit qu'une course possède un jeton de page et un code d'envoi.
+
+    Les courses créées avant l'ajout des champs (ou via l'admin) peuvent
+    avoir un jeton ou un code vide : on les génère à la première ouverture
+    de la page de gestion (champs nullables, aucun script de données).
+    """
+    fields = []
+    if not getattr(config, 'ochecklist_token', None):
+        config.ochecklist_token = generate_race_secret()
+        fields.append('ochecklist_token')
+    if not getattr(config, 'ochecklist_code', None):
+        config.ochecklist_code = generate_ochecklist_code()
+        fields.append('ochecklist_code')
+    if fields:
+        config.save(update_fields=fields)
+        logger.info(
+            "ensure_ochecklist_credentials: %s généré(s) pour cid=%s",
+            ', '.join(fields), config.cid,
+        )
+    return config
+
+
+def regenerate_ochecklist_credentials(config):
+    """Remplace le jeton de page et le code d'envoi O'checklist.
+
+    L'ancienne page de suivi et l'ancienne URL ``/o/<code>`` deviennent
+    immédiatement invalides.
+    """
+    config.ochecklist_token = generate_race_secret()
+    config.ochecklist_code = generate_ochecklist_code()
+    config.save(update_fields=['ochecklist_token', 'ochecklist_code'])
+    logger.info(
+        "regenerate_ochecklist_credentials: nouveaux accès O'checklist "
+        "pour cid=%s", config.cid,
+    )
+    return config
+
+
 def delete_race(config):
     """Suppression totale et irréversible d'une course.
 
@@ -214,6 +283,14 @@ def delete_race(config):
     logo = (getattr(competition, 'logo', '') or '') if competition else ''
     clear_competition(cid)
     CompetitionConfig.objects.filter(cid=cid).delete()
+
+    # Nettoyage des données des applications satellites. Les imports sont
+    # locaux pour garder le sens de dépendance results ← ochecklist/meosmip.
+    from ochecklist.models import OchecklistReport
+    from meosmip import services as mip_services
+    OchecklistReport.objects.filter(cid=cid).delete()
+    mip_services.delete_race_data(cid)
+
     delete_org_logo(logo)
     logger.info("delete_race: course cid=%s supprimée (logo=%s)", cid, logo or '-')
     return cid
@@ -293,6 +370,34 @@ def compute_runner_score(runner_id, controls_seq, control_name_map, radio_map):
             )
 
     return total_score
+
+
+def _num_or_none(value):
+    """Valeur numérique réelle, ou None (les mocks/None ne comptent pas)."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return value
+    return None
+
+
+def entry_score(entry, controls_seq, control_name_map, radio_map):
+    """Score d'un coureur en course au score.
+
+    Priorité au score remonté par le MOP (attribut ``score`` sur ``<base>``,
+    stocké dans ``mopCompetitor.score``) ; repli sur le calcul depuis les
+    libellés de postes « 222 (3p) » quand le MOP ne l'envoie pas
+    (``score`` NULL, MOP ancien ou import IOF).
+    """
+    mop_score = _num_or_none(getattr(entry, 'score', None))
+    if mop_score is not None:
+        return mop_score
+    return compute_runner_score(entry.id, controls_seq, control_name_map, radio_map)
+
+
+def entry_penalty(entry):
+    """Pénalité en points remontée par le MOP (0 si absente)."""
+    return _num_or_none(getattr(entry, 'penalty', None)) or 0
 
 
 def format_control_label(name, ordinal=None):
@@ -877,11 +982,11 @@ def rank_finishers_score(entries, controls_seq, control_name_map, radio_map, *, 
     if ok_predicate is None:
         ok_predicate = lambda e: getattr(e, 'is_ok', False)
     
-    # Calculer les scores pour tous les coureurs
+    # Calculer les scores pour tous les coureurs (score MOP prioritaire)
     scores = {}
     for entry in entries:
         if ok_predicate(entry):
-            scores[entry.id] = compute_runner_score(entry.id, controls_seq, control_name_map, radio_map)
+            scores[entry.id] = entry_score(entry, controls_seq, control_name_map, radio_map)
     
     # Trier les finishers par score (décroissant) puis par temps (croissant)
     finishers = sorted(
@@ -901,13 +1006,15 @@ def rank_finishers_score(entries, controls_seq, control_name_map, radio_map, *, 
         entry.time_behind = getattr(entry, time_field) - leader_time if i > 0 else 0
         entry.score = scores.get(entry.id, 0)
         entry.score_behind = leader_score - entry.score if i > 0 else 0
+        entry.penalty = entry_penalty(entry)
     
     for entry in non_finishers:
         entry.rank = None
         entry.time_behind = None
         entry.score = 0
         entry.score_behind = None
-    
+        entry.penalty = entry_penalty(entry)
+
     return finishers, non_finishers, leader_time, leader_score
 
 
@@ -1474,8 +1581,13 @@ def _cmp_en_course(a, b):
     return 1 if a_info else -1
 
 
-def rank_live(competitors, radio_map, now, controls_seq=None, competition_date=None):
+def rank_live(competitors, radio_map, now, controls_seq=None, competition_date=None,
+              score_race=False):
     """Classe les coureurs pour l'affichage live.
+
+    ``score_race=True`` : le groupe « arrives » est classé par points
+    (décroissants, score MOP ``mopCompetitor.score``) puis temps, comme le
+    classement officiel d'une course au score.
 
     Mutates : attache à chaque coureur ``live_group``, ``live_rank``,
     ``n_punches``, ``last_ctrl``, ``last_time`` (1/10 s de course),
@@ -1619,10 +1731,16 @@ def rank_live(competitors, radio_map, now, controls_seq=None, competition_date=N
     for i, c in enumerate(valid_gec, start=1):
         c.live_rank = i   # les temps négatifs n'excluent plus du classement live
 
-    arrives = sorted(
-        [c for c in competitors if c.live_group == 'arrives'],
-        key=lambda c: c.rt,
-    )
+    if score_race:
+        arrives = sorted(
+            [c for c in competitors if c.live_group == 'arrives'],
+            key=lambda c: (-(_num_or_none(getattr(c, 'score', None)) or 0), c.rt),
+        )
+    else:
+        arrives = sorted(
+            [c for c in competitors if c.live_group == 'arrives'],
+            key=lambda c: c.rt,
+        )
     for i, c in enumerate(arrives, start=1):
         c.live_rank = i   # les temps négatifs n'excluent plus du classement live
 
