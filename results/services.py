@@ -1519,8 +1519,13 @@ def _cmp_en_course(a, b):
     return 1 if a_info else -1
 
 
-def rank_live(competitors, radio_map, now, controls_seq=None, competition_date=None):
+def rank_live(competitors, radio_map, now, controls_seq=None, competition_date=None,
+              score_race=False):
     """Classe les coureurs pour l'affichage live.
+
+    ``score_race=True`` : le groupe « arrives » est classé par points
+    (décroissants, score MOP ``mopCompetitor.score``) puis temps, comme le
+    classement officiel d'une course au score.
 
     Mutates : attache à chaque coureur ``live_group``, ``live_rank``,
     ``n_punches``, ``last_ctrl``, ``last_time`` (1/10 s de course),
@@ -1664,10 +1669,16 @@ def rank_live(competitors, radio_map, now, controls_seq=None, competition_date=N
     for i, c in enumerate(valid_gec, start=1):
         c.live_rank = i   # les temps négatifs n'excluent plus du classement live
 
-    arrives = sorted(
-        [c for c in competitors if c.live_group == 'arrives'],
-        key=lambda c: c.rt,
-    )
+    if score_race:
+        arrives = sorted(
+            [c for c in competitors if c.live_group == 'arrives'],
+            key=lambda c: (-(_num_or_none(getattr(c, 'score', None)) or 0), c.rt),
+        )
+    else:
+        arrives = sorted(
+            [c for c in competitors if c.live_group == 'arrives'],
+            key=lambda c: c.rt,
+        )
     for i, c in enumerate(arrives, start=1):
         c.live_rank = i   # les temps négatifs n'excluent plus du classement live
 

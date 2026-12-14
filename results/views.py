@@ -33,7 +33,7 @@ from .services import (
     attested_ctrls, detect_prestart_ctrls,
     mark_best_splits, rank_splits,
     rank_finishers, rank_finishers_score, is_score_race, build_rank_map,
-    compute_runner_score, entry_score,
+    compute_runner_score, entry_score, entry_penalty, _num_or_none,
     build_leg_matrix, compute_leg_refs,
     build_abs_time_series, compute_error_estimates,
     compute_grouping_index, compute_regularity_analysis,
@@ -586,12 +586,40 @@ def org_results(request, cid, org_id):
 
 
 def api_class_results(request, cid, class_id):
-    """JSON API — returns ranked finishers for a class with times and gaps."""
+    """JSON API — returns ranked finishers for a class with times and gaps.
+
+    Course au score (catégorie ``usescore``) : classement par points
+    (décroissants, score MOP) puis temps, avec les champs ``score`` et
+    ``penalty`` exposés.
+    """
     if not competition_visible(cid):
         raise Http404
     class_id        = _resolve_class_id(cid, class_id)
     competitors     = list(Mopcompetitor.objects.filter(cid=cid, cls=class_id))
     org_map         = get_org_map(cid)
+    if is_score_race(cid, class_id):
+        controls_seq, control_name_map = get_class_controls(cid, class_id)
+        radio_map = get_radio_map(cid, [c.id for c in competitors])
+        finishers, _, _, leader_score = rank_finishers_score(
+            competitors, controls_seq, control_name_map, radio_map)
+        leader = finishers[0].rt if finishers else None
+        data = []
+        for c in finishers:
+            behind = ''
+            if c.score_behind:
+                behind = f'-{c.score_behind:g} pts'
+            elif c.time_behind:
+                diff = c.rt - leader
+                behind = f'+{format_time(diff)}' if diff >= 0 else format_time(diff)
+            data.append({
+                'rank': c.rank, 'name': c.name, 'org': org_map.get(c.org, ''),
+                'time': format_time(c.rt),
+                'behind': behind,
+                'score': c.score,
+                'penalty': entry_penalty(c),
+            })
+        return JsonResponse({'results': data, 'score_race': True,
+                             'leader_score': leader_score})
     finishers, _, _ = rank_finishers(competitors)
     leader          = finishers[0].rt if finishers else None
     data = []
@@ -605,7 +633,7 @@ def api_class_results(request, cid, class_id):
             'time': format_time(c.rt),
             'behind': behind,
         })
-    return JsonResponse({'results': data})
+    return JsonResponse({'results': data, 'score_race': False})
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -672,7 +700,8 @@ def live_results(request, cid, class_id):
     comp_date    = getattr(competition, 'date', None)
     if not isinstance(comp_date, date):
         comp_date = None
-    live         = rank_live(competitors, radio_map, now, controls_seq or [], competition_date=comp_date)
+    live         = rank_live(competitors, radio_map, now, controls_seq or [],
+                             competition_date=comp_date, score_race=score_race)
 
     # Validation GEC (prel) : pas de détection des temps négatifs en live.
     mark_negative_times(
@@ -711,6 +740,7 @@ def live_results(request, cid, class_id):
         'competition_date':  comp_date.isoformat() if comp_date else '',
         'course_hash':       course['hash'] if course else compute_course_hash(controls_seq),
         'current_analysis':  'live',
+        'score_race':        score_race,
         'neg_time_warning':  _live_neg_time_warning(
             cid, score_race=score_race),
         'prev_cls':          prev_cls,
@@ -786,7 +816,8 @@ def _build_live_payload(cid, cls, competitors, course, competition=None):
                 comp_date = None
         except Exception:
             comp_date = None
-    live         = rank_live(competitors, radio_map, now, controls_seq or [], competition_date=comp_date)
+    live         = rank_live(competitors, radio_map, now, controls_seq or [],
+                             competition_date=comp_date, score_race=score_race)
 
     # Validation GEC (prel) : pas de détection des temps négatifs en live.
     mark_negative_times(
@@ -843,6 +874,9 @@ def _build_live_payload(cid, cls, competitors, course, competition=None):
             'st':                c.st,
             'st_abs':            _st_abs_val,
             'rt':                c.rt if c.live_group == 'arrives' else None,
+            # Course au score : points/pénalité remontés par le MOP (NULL = non envoyé)
+            'score':             _num_or_none(getattr(c, 'score', None)),
+            'penalty':           _num_or_none(getattr(c, 'penalty', None)),
             'neg_time':          bool(getattr(c, 'neg_time', False)),
             'neg_ctrls':         list(getattr(c, 'neg_ctrls', []) or []),
             'n_punches':         getattr(c, 'n_punches', 0),
@@ -977,6 +1011,7 @@ def _build_live_payload(cid, cls, competitors, course, competition=None):
         'course':             {'hash': course['hash'], 'display_name': course['display_name']} if course else None,
         'controls':           controls_seq,
         'n_controls':         len(controls_seq),
+        'score_race':         score_race,
         'runners':            runners,
     }
     etag = '"%s"' % hashlib.sha1(

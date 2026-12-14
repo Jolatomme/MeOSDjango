@@ -513,3 +513,116 @@ class TestRankFinishersScoreMop:
         assert [f.id for f in finishers] == [1, 2]     # 68 pts devant 60 malgré un temps plus long
         assert leader_score == 68
         assert finishers[0].penalty == 0
+
+
+# ── Vérification générale : live + API en mode score ───────────────────────
+
+import json as _json
+from datetime import datetime as _dt
+from results.services import rank_live
+
+
+class TestRankLiveScoreRace:
+    def _c(self, id, rt, score):
+        return SimpleNamespace(id=id, name=f'C{id}', org=1, stat=STAT_OK,
+                               st=378000, rt=rt, is_ok=True, score=score,
+                               penalty=0)
+
+    def test_arrives_tries_par_points_puis_temps(self):
+        """En course au score, le groupe « arrives » du live est classé par
+        points décroissants (score MOP), puis temps — comme le classement."""
+        cs = [self._c(1, rt=3000, score=60), self._c(2, rt=2000, score=68),
+              self._c(3, rt=1500, score=68)]
+        live = rank_live(cs, {}, _dt(2026, 12, 6, 12, 0, 0), [],
+                         competition_date=None, score_race=True)
+        arrives = [c for c in live if c.live_group == 'arrives']
+        # 68 pts d'abord (C2, C3), départage par temps : C3 (rt=1500) devant C2 (rt=2000)
+        assert [c.id for c in arrives] == [3, 2, 1]
+        assert [c.live_rank for c in arrives] == [1, 2, 3]
+
+    def test_sans_score_race_tri_par_temps(self):
+        cs = [self._c(1, rt=3000, score=60), self._c(2, rt=2000, score=68)]
+        live = rank_live(cs, {}, _dt(2026, 12, 6, 12, 0, 0), [], score_race=False)
+        arrives = [c for c in live if c.live_group == 'arrives']
+        assert [c.id for c in arrives] == [2, 1]      # tri par rt (comportement historique)
+
+
+class TestLiveEtApiScoreRace:
+    def _cls(self):
+        return SimpleNamespace(id=10, name='H21')
+
+    def test_page_live_passe_score_race_au_template(self):
+        """La page LIVE transmet score_race : la barre d'onglets bascule."""
+        with patch('results.views._load_class_context',
+                   return_value=(MagicMock(cid=1, name='Test'), self._cls(), [], None)), \
+             patch('results.views.Mopteam') as MockTeam, \
+             patch('results.views._get_adjacent_classes', return_value=(None, None, [])), \
+             patch('results.views.get_org_map', return_value={}), \
+             patch('results.views.get_radio_map', return_value={}), \
+             patch('results.views._controls_for', return_value=[]), \
+             patch('results.views.rank_live', return_value=[]), \
+             patch('results.views.race_start_clock', return_value=None), \
+             patch('results.views.is_score_race', return_value=True), \
+             patch('results.views.datetime') as mock_dt, \
+             patch('results.views.render') as mock_render:
+            from datetime import datetime as dt
+            mock_dt.now.return_value = dt(2026, 12, 6, 12, 0, 0)
+            MockTeam.objects.filter.return_value.exists.return_value = False
+            from results.views import live_results
+            live_results(_rf(), cid=1, class_id='H21')
+            _, template, ctx = mock_render.call_args[0]
+            assert template == 'results/live_results.html'
+            assert ctx['score_race'] is True
+
+    def test_api_class_results_mode_score(self):
+        """API JSON : en course au score, classement par points + champs score."""
+        c1 = SimpleNamespace(id=1, name='A', org=1, cls=10, stat=STAT_OK, st=378000,
+                             rt=3000, is_ok=True, score=68, penalty=0)
+        c2 = SimpleNamespace(id=2, name='B', org=1, cls=10, stat=STAT_OK, st=378000,
+                             rt=2000, is_ok=True, score=60, penalty=2)
+        with patch('results.views.is_score_race', return_value=True), \
+             patch('results.views.get_org_map', return_value={1: 'COLE'}), \
+             patch('results.views.get_class_controls', return_value=([], {})), \
+             patch('results.views.get_radio_map', return_value={}), \
+             patch('results.views.Mopcompetitor') as MockComp:
+            MockComp.objects.filter.return_value = [c1, c2]
+            from results.views import api_class_results
+            data = _json.loads(api_class_results(_rf(), cid=1, class_id=10).content)
+            assert data['score_race'] is True
+            assert data['leader_score'] == 68
+            assert [r['rank'] for r in data['results']] == [1, 2]
+            assert data['results'][0]['score'] == 68      # A premier malgré un temps plus long
+            assert data['results'][1]['penalty'] == 2
+
+    def test_api_live_payload_expose_score(self):
+        """Le payload live expose score_race et le score/pénalité de chaque coureur."""
+        from django.core.cache import cache
+        cache.clear()
+        r = MagicMock()
+        r.id = 1; r.name = 'Alice'; r.org = 1; r.stat = 1
+        r.status_label = 'OK'; r.status_badge = 'success'
+        r.live_group = 'arrives'; r.live_rank = 1
+        r.st = 378000; r.rt = 37990; r.is_ok = True
+        r.score = 68; r.penalty = 0
+        r.n_punches = 2; r.last_ctrl = 101; r.last_time = 30000
+        r.last_punch_clock = 408000; r.progress_pos = 2; r.progress_count = 2
+        r.class_obj = None; r.neg_time = False; r.neg_ctrls = []
+        r.arrival_ctrl = None; r.arrival_rt = None; r.st_abs = 378000
+        with patch('results.views._load_class_context',
+                   return_value=(MagicMock(), self._cls(), [r], None)), \
+             patch('results.views.Mopteam') as MockTeam, \
+             patch('results.views.get_org_map', return_value={1: 'Club'}), \
+             patch('results.views.get_radio_map', return_value={}), \
+             patch('results.views._controls_for', return_value=[{'ctrl_id': 101, 'ctrl_name': '101'}]), \
+             patch('results.views.rank_live', return_value=[r]), \
+             patch('results.views.race_start_clock', return_value=378000), \
+             patch('results.views.is_score_race', return_value=True), \
+             patch('results.views.datetime') as mock_dt:
+            from datetime import datetime as dt
+            mock_dt.now.return_value = dt(2026, 12, 6, 12, 0, 0)
+            MockTeam.objects.filter.return_value.exists.return_value = False
+            from results.views import api_live_results
+            data = _json.loads(api_live_results(_rf(), cid=1, class_id='H21').content)
+            assert data['score_race'] is True
+            assert data['runners'][0]['score'] == 68
+            assert data['runners'][0]['penalty'] == 0
