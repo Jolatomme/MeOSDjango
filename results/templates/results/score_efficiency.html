@@ -1,0 +1,92 @@
+{% extends "results/base.html" %}
+{% load i18n %}
+{% load static %}
+{% block title %}{% translate "Efficacité" %} — {{ cls.name }} — {{ SITE_NAME }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'results/css/analysis.css' %}">{% endblock %}
+
+{% block page_header %}
+<div class="co-page-header">
+  <div class="container">
+    <nav aria-label="breadcrumb" class="co-breadcrumb">
+      <ol class="breadcrumb mb-2 small">
+        <li class="breadcrumb-item"><a href="{% url 'results:home' %}">{% translate "Accueil" %}</a></li>
+        <li class="breadcrumb-item">
+          <a href="{% url 'results:competition_detail' competition.cid %}">{{ competition.name }}</a>
+        </li>
+        <li class="breadcrumb-item">
+          <a href="{% if course %}{% url 'results:course_results' competition.cid course.hash %}{% else %}{% url 'results:class_results' competition.cid cls.name %}{% endif %}">{% if course %}{{ course.display_name }}{% else %}{{ cls.name }}{% endif %}</a>
+        </li>
+        <li class="breadcrumb-item active">{% translate "Efficacité" %}</li>
+      </ol>
+    </nav>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h1>
+          <i class="bi bi-trophy me-2 opacity-75" style="color:var(--co-gold)"></i>{% translate "Efficacité" %}
+        </h1>
+        {% if course %}
+        <div class="opacity-75 small mt-1">{{ course.display_name }} — {{ competition.name }}</div>
+        {% else %}
+        <div class="opacity-75 small mt-1">{{ cls.name }} — {{ competition.name }}</div>
+        {% endif %}
+      </div>
+      {% if not no_data %}
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="badge bg-light text-dark fs-6">{% blocktranslate count n=n_runners %}{{ n }} coureur{% plural %}{{ n }} coureurs{% endblocktranslate %}</span>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% include 'results/analysis_tabs.html' %}
+{% endblock %}
+
+{% block content %}
+
+{% if no_data %}
+<div class="co-card text-center p-5 text-muted">
+  <i class="bi bi-trophy fs-1 d-block mb-3 opacity-25"></i>
+  {% translate "Pas assez de données pour cette analyse." %}
+</div>
+{% else %}
+
+<div class="co-card mb-3">
+  <div class="p-3 small text-muted">
+    {% translate "Classement de la course au score (points décroissants, puis temps) avec le rapport points/temps en points par minute, métrique indépendante de l'ordre dans lequel les postes ont été visités." %}
+  </div>
+</div>
+
+<div class="co-card mb-4">
+  <div class="co-card-header">
+    <i class="bi bi-trophy me-2"></i>{% translate "Efficacité" %}
+  </div>
+  <div class="table-responsive">
+    <table class="results-table analysis-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>{% translate "Coureur" %}</th>
+          <th>{% translate "Club" %}</th>
+          <th class="text-end">{% translate "Points" %}</th>
+          <th class="text-end">{% translate "Temps" %}</th>
+          <th class="text-end">{% translate "Points / min" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td class="text-muted">{{ row.rank }}</td>
+          <td>{{ row.name }}</td>
+          <td class="text-muted small">{{ row.org }}</td>
+          <td class="text-end fw-bold">{{ row.score }}</td>
+          <td class="text-end">{{ row.rt_fmt }}</td>
+          <td class="text-end">{% if row.ppm is not None %}{{ row.ppm }}{% else %}—{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endif %}
+{% endblock %}

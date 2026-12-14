@@ -13,6 +13,7 @@ from django.db import connection
 from django.db.utils import DatabaseError
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import Http404, HttpResponse, JsonResponse
+from django.urls import reverse
 from django.utils.translation import gettext, ngettext
 from django.views.static import serve as static_serve
 
@@ -32,6 +33,7 @@ from .services import (
     attested_ctrls, detect_prestart_ctrls,
     mark_best_splits, rank_splits,
     rank_finishers, rank_finishers_score, is_score_race, build_rank_map,
+    compute_runner_score, entry_score, entry_penalty, _num_or_none,
     build_leg_matrix, compute_leg_refs,
     build_abs_time_series, compute_error_estimates,
     compute_grouping_index, compute_regularity_analysis,
@@ -40,6 +42,11 @@ from .services import (
     rank_live, race_start_clock, race_end_clock, race_state,
     race_in_progress, mark_negative_times, clock_tenths, _now_abs,
     LIVE_GROUPS, has_completed,
+)
+from .score_analysis import (
+    START_NODE, FINISH_NODE,
+    build_legs_by_runner, compute_heatmap,
+    build_graph_data, compute_efficiency,
 )
 from .nat_flags import nat_display_code, nat_flag_url
 
@@ -245,6 +252,36 @@ def _is_relay(cid, cls, course):
     return course is None and Mopteam.objects.filter(cid=cid, cls=cls.id).exists()
 
 
+def _score_race_for(cid, cls, course):
+    """Détection « course au score » pour une catégorie ou un circuit.
+
+    Définie par catégorie via l'attribut MOP ``usescore`` sur ``<cls>`` ;
+    pour un circuit, si l'une des catégories du circuit est en score.
+    Repli sur ``CompetitionConfig.score_race`` (courses configurées avant
+    l'attribut MOP).
+    """
+    if course is not None:
+        for cls_id in course.get('class_ids', []):
+            if is_score_race(cid, cls_id):
+                return True
+        return is_score_race(cid)
+    return is_score_race(cid, getattr(cls, 'id', None))
+
+
+def _score_race_redirect_name(cid, cls, course):
+    """Nom d'URL de l'analyse score si la catégorie est une course au score.
+
+    Les analyses linéaires (Superman, Duel, récapitulatif…) supposent un
+    ordre de postes imposé à tous les coureurs : en course au score
+    (ordre libre) elles ne sont pas proposées et renvoient vers la heatmap
+    des temps perdus par déroulé.
+    """
+    if _score_race_for(cid, cls, course):
+        return ('results:course_score_heatmap' if course is not None
+                else 'results:score_heatmap')
+    return None
+
+
 # Résultats — catégorie ET circuit
 # (class_id peut être un nom/identifiant de catégorie OU un hash de circuit)
 # ══════════════════════════════════════════════════════════════════════════════
@@ -280,7 +317,7 @@ def class_results(request, cid, class_id):
         controls_seq, control_name_map = get_class_controls(cid, cls.id)
 
     # Course au score : classement par points (décroissants) puis temps.
-    score_race = is_score_race(cid)
+    score_race = _score_race_for(cid, cls, course)
     if score_race:
         radio_map = get_radio_map(cid, [c.id for c in competitors])
         finishers, non_finishers, leader_time, leader_score = rank_finishers_score(
@@ -403,7 +440,7 @@ def competitor_detail(request, cid, competitor_id):
     if not competition_visible(cid):
         raise Http404
     competitor  = get_object_or_404(Mopcompetitor, cid=cid, id=competitor_id)
-    score_race  = is_score_race(cid)
+    score_race  = is_score_race(cid, competitor.cls)
     org = Moporganization.objects.filter(cid=cid, id=competitor.org).first()
     cls = Mopclass.objects.filter(cid=cid, id=competitor.cls).first()
     # Relais : fraction du coureur — mopClassControl contient l'union de
@@ -549,12 +586,40 @@ def org_results(request, cid, org_id):
 
 
 def api_class_results(request, cid, class_id):
-    """JSON API — returns ranked finishers for a class with times and gaps."""
+    """JSON API — returns ranked finishers for a class with times and gaps.
+
+    Course au score (catégorie ``usescore``) : classement par points
+    (décroissants, score MOP) puis temps, avec les champs ``score`` et
+    ``penalty`` exposés.
+    """
     if not competition_visible(cid):
         raise Http404
     class_id        = _resolve_class_id(cid, class_id)
     competitors     = list(Mopcompetitor.objects.filter(cid=cid, cls=class_id))
     org_map         = get_org_map(cid)
+    if is_score_race(cid, class_id):
+        controls_seq, control_name_map = get_class_controls(cid, class_id)
+        radio_map = get_radio_map(cid, [c.id for c in competitors])
+        finishers, _, _, leader_score = rank_finishers_score(
+            competitors, controls_seq, control_name_map, radio_map)
+        leader = finishers[0].rt if finishers else None
+        data = []
+        for c in finishers:
+            behind = ''
+            if c.score_behind:
+                behind = f'-{c.score_behind:g} pts'
+            elif c.time_behind:
+                diff = c.rt - leader
+                behind = f'+{format_time(diff)}' if diff >= 0 else format_time(diff)
+            data.append({
+                'rank': c.rank, 'name': c.name, 'org': org_map.get(c.org, ''),
+                'time': format_time(c.rt),
+                'behind': behind,
+                'score': c.score,
+                'penalty': entry_penalty(c),
+            })
+        return JsonResponse({'results': data, 'score_race': True,
+                             'leader_score': leader_score})
     finishers, _, _ = rank_finishers(competitors)
     leader          = finishers[0].rt if finishers else None
     data = []
@@ -568,7 +633,7 @@ def api_class_results(request, cid, class_id):
             'time': format_time(c.rt),
             'behind': behind,
         })
-    return JsonResponse({'results': data})
+    return JsonResponse({'results': data, 'score_race': False})
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -630,12 +695,13 @@ def live_results(request, cid, class_id):
 
     controls_seq = _controls_for(cid, cls, course)
     radio_map    = get_radio_map(cid, [c.id for c in competitors])
-    score_race   = is_score_race(cid)
+    score_race   = _score_race_for(cid, cls, course)
     now          = datetime.now()
     comp_date    = getattr(competition, 'date', None)
     if not isinstance(comp_date, date):
         comp_date = None
-    live         = rank_live(competitors, radio_map, now, controls_seq or [], competition_date=comp_date)
+    live         = rank_live(competitors, radio_map, now, controls_seq or [],
+                             competition_date=comp_date, score_race=score_race)
 
     # Validation GEC (prel) : pas de détection des temps négatifs en live.
     mark_negative_times(
@@ -674,6 +740,7 @@ def live_results(request, cid, class_id):
         'competition_date':  comp_date.isoformat() if comp_date else '',
         'course_hash':       course['hash'] if course else compute_course_hash(controls_seq),
         'current_analysis':  'live',
+        'score_race':        score_race,
         'neg_time_warning':  _live_neg_time_warning(
             cid, score_race=score_race),
         'prev_cls':          prev_cls,
@@ -734,7 +801,7 @@ def _build_live_payload(cid, cls, competitors, course, competition=None):
     org_map, org_nats = _org_maps(cid)
     controls_seq = _controls_for(cid, cls, course)
     radio_map    = get_radio_map(cid, [c.id for c in competitors])
-    score_race   = is_score_race(cid)
+    score_race   = _score_race_for(cid, cls, course)
     now          = datetime.now()
     # Récupère la date de compétition si non fournie (cache live)
     comp_date = getattr(competition, 'date', None) if competition is not None else None
@@ -749,7 +816,8 @@ def _build_live_payload(cid, cls, competitors, course, competition=None):
                 comp_date = None
         except Exception:
             comp_date = None
-    live         = rank_live(competitors, radio_map, now, controls_seq or [], competition_date=comp_date)
+    live         = rank_live(competitors, radio_map, now, controls_seq or [],
+                             competition_date=comp_date, score_race=score_race)
 
     # Validation GEC (prel) : pas de détection des temps négatifs en live.
     mark_negative_times(
@@ -806,6 +874,9 @@ def _build_live_payload(cid, cls, competitors, course, competition=None):
             'st':                c.st,
             'st_abs':            _st_abs_val,
             'rt':                c.rt if c.live_group == 'arrives' else None,
+            # Course au score : points/pénalité remontés par le MOP (NULL = non envoyé)
+            'score':             _num_or_none(getattr(c, 'score', None)),
+            'penalty':           _num_or_none(getattr(c, 'penalty', None)),
             'neg_time':          bool(getattr(c, 'neg_time', False)),
             'neg_ctrls':         list(getattr(c, 'neg_ctrls', []) or []),
             'n_punches':         getattr(c, 'n_punches', 0),
@@ -940,6 +1011,7 @@ def _build_live_payload(cid, cls, competitors, course, competition=None):
         'course':             {'hash': course['hash'], 'display_name': course['display_name']} if course else None,
         'controls':           controls_seq,
         'n_controls':         len(controls_seq),
+        'score_race':         score_race,
         'runners':            runners,
     }
     etag = '"%s"' % hashlib.sha1(
@@ -1161,6 +1233,9 @@ def superman_analysis(request, cid, class_id):
     theoretical "superman" who takes the best split on every leg.
     """
     competition, cls, competitors, course = _load_class_context(cid, class_id)
+    score_target = _score_race_redirect_name(cid, cls, course)
+    if score_target:
+        return redirect(score_target, cid=cid, class_id=class_id)
     partial, n_ok, n_total = _partial_analysis_info(competitors)
     org_map      = get_org_map(cid)
     controls_seq = _controls_for(cid, cls, course)
@@ -1255,6 +1330,9 @@ def performance_analysis(request, cid, class_id):
     (closer to 0) means the runner is closer to the reference pace.
     """
     competition, cls, competitors, course = _load_class_context(cid, class_id)
+    score_target = _score_race_redirect_name(cid, cls, course)
+    if score_target:
+        return redirect(score_target, cid=cid, class_id=class_id)
     partial, n_ok, n_total = _partial_analysis_info(competitors)
     finishers, _, _ = rank_finishers(competitors)
     if not finishers:
@@ -1317,6 +1395,9 @@ def regularity_analysis(request, cid, class_id):
     relative to the field across all legs. Requires at least 2 finishers.
     """
     competition, cls, competitors, course = _load_class_context(cid, class_id)
+    score_target = _score_race_redirect_name(cid, cls, course)
+    if score_target:
+        return redirect(score_target, cid=cid, class_id=class_id)
     partial, n_ok, n_total = _partial_analysis_info(competitors)
     finishers, _, _ = rank_finishers(competitors)
     if len(finishers) < 2:
@@ -1368,6 +1449,9 @@ def grouping_analysis(request, cid, class_id):
     chart of cumulative time at each control point.
     """
     competition, cls, competitors, course = _load_class_context(cid, class_id)
+    score_target = _score_race_redirect_name(cid, cls, course)
+    if score_target:
+        return redirect(score_target, cid=cid, class_id=class_id)
     partial, n_ok, n_total = _partial_analysis_info(competitors)
     runners_with_start = sorted([c for c in competitors if c.is_ok and c.st > 0],
                             key=lambda c: c.st)
@@ -1409,6 +1493,9 @@ def grouping_index_analysis(request, cid, class_id):
     the "close" and "far" time thresholds. Defaults: t1=7, t2=20.
     """
     competition, cls, competitors, course = _load_class_context(cid, class_id)
+    score_target = _score_race_redirect_name(cid, cls, course)
+    if score_target:
+        return redirect(score_target, cid=cid, class_id=class_id)
     partial, n_ok, n_total = _partial_analysis_info(competitors)
     runners = sorted([c for c in competitors if c.is_ok and c.st > 0], key=lambda c: c.st)
     if not runners:
@@ -1471,13 +1558,16 @@ def duel_analysis(request, cid, class_id):
     Redirects to relay_results for relay classes.
     """
     competition, cls, competitors, course = _load_class_context(cid, class_id)
+    score_target = _score_race_redirect_name(cid, cls, course)
+    if score_target:
+        return redirect(score_target, cid=cid, class_id=class_id)
 
     # Redirect vers relais seulement pour les vraies catégories
     if _is_relay(cid, cls, course):
         return redirect('results:relay_results', cid=cid, class_id=class_id)
 
     partial, n_ok, n_total = _partial_analysis_info(competitors)
-    score_race = is_score_race(cid)
+    score_race = _score_race_for(cid, cls, course)
     all_results, _, _ = rank_finishers(competitors)
     if not all_results:
         return render(request, 'results/duel.html', {
@@ -1531,7 +1621,7 @@ def _load_recapitulatif_data(cid, class_id, context=None, score_race=None):
     else:
         competition, cls, competitors, course = _load_class_context(cid, class_id)
     if score_race is None:
-        score_race = is_score_race(cid)
+        score_race = _score_race_for(cid, cls, course)
 
     prev_cls, next_cls, all_classes = (None, None, [])
     if course is None:
@@ -1617,11 +1707,14 @@ def recapitulatif_analysis(request, cid, class_id):
     """
     context = _load_class_context(cid, class_id)
     competition, cls, competitors, course = context
+    score_target = _score_race_redirect_name(cid, cls, course)
+    if score_target:
+        return redirect(score_target, cid=cid, class_id=class_id)
     if _is_relay(cid, cls, course):
         return redirect('results:relay_results', cid=cid, class_id=class_id)
 
     partial, n_ok, n_total = _partial_analysis_info(competitors)
-    score_race = is_score_race(cid)
+    score_race = _score_race_for(cid, cls, course)
 
     _, _, _, results, controls_seq, prev_cls, next_cls, leader_time, leg_error_data, all_classes = \
         _load_recapitulatif_data(cid, class_id, context=context,
@@ -1654,6 +1747,9 @@ def recapitulatif_csv(request, cid, class_id):
     """
     context = _load_class_context(cid, class_id)
     competition, cls, _competitors, course = context
+    score_target = _score_race_redirect_name(cid, cls, course)
+    if score_target:
+        return redirect(score_target, cid=cid, class_id=class_id)
     if _is_relay(cid, cls, course):
         return redirect('results:relay_results', cid=cid, class_id=class_id)
 
@@ -1707,6 +1803,245 @@ def recapitulatif_csv(request, cid, class_id):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
+# ─────────────────────────────────────────────────────────────────────────────
+# Analyses course au score (rogaining) — ordre des postes libre
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _score_leg_label(key, control_name_map, start_label, finish_label):
+    """Libellé d'un déroulé « A → B » (A/B = poste, Départ ou Arrivée)."""
+    def _name(node):
+        if node == START_NODE:
+            return start_label
+        if node == FINISH_NODE:
+            return finish_label
+        return format_control_label(control_name_map.get(node, str(node)))
+    return f"{_name(key[0])} → {_name(key[1])}"
+
+
+
+
+def _results_redirect(cid, class_id, course):
+    name = 'results:course_results' if course is not None else 'results:class_results'
+    return redirect(name, cid=cid, class_id=class_id)
+
+
+def _loss_css_class(loss):
+    """Palier de couleur de la heatmap (dixièmes de seconde) : vert → rouge."""
+    if loss <= 0:
+        return 'hm-best'
+    if loss <= 100:
+        return 'hm-0'
+    if loss <= 300:
+        return 'hm-1'
+    if loss <= 600:
+        return 'hm-2'
+    return 'hm-3'
+
+
+def score_heatmap_analysis(request, cid, class_id):
+    """Heatmap des temps perdus par déroulé (course au score).
+
+    Lignes = coureurs, colonnes = déroulés (poste départ → poste arrivée)
+    réellement parcourus, jamais le numéro de poste brut. Cellule = temps
+    perdu en secondes sur les déroulés partagés ; état distinct pour les
+    déroulés parcourus par un seul coureur (pas de référence fiable), les
+    postes non visités et les non-classés.
+    """
+    competition, cls, competitors, course = _load_class_context(cid, class_id)
+    if not _score_race_for(cid, cls, course):
+        return _results_redirect(cid, class_id, course)
+    if _is_relay(cid, cls, course):
+        return redirect('results:relay_results', cid=cid, class_id=class_id)
+
+    if course is not None:
+        controls_seq = course['controls_seq']
+        control_name_map = course.get('control_name_map', {})
+    else:
+        controls_seq, control_name_map = get_class_controls(cid, cls.id)
+    radio_map = get_radio_map(cid, [c.id for c in competitors])
+
+    partial, n_ok, n_total = _partial_analysis_info(competitors)
+    start_label, finish_label = gettext('Départ'), gettext('Arrivée')
+    heat = compute_heatmap(competitors, radio_map)
+
+    columns = []
+    for col in heat['columns']:
+        key = col['key']
+        columns.append({
+            'key': key,
+            'key_str': f"{key[0]}__{key[1]}",
+            'label': _score_leg_label(key, control_name_map, start_label, finish_label),
+            'n': col['n'],
+            'shared': col['shared'],
+            'best_fmt': format_time(col['best']),
+            'median_fmt': format_time(round(col['median'])),
+        })
+
+    comp_by_id = {c.id: c for c in competitors}
+    rows = []
+    for row in heat['rows']:
+        comp = comp_by_id.get(row['id'])
+        # Score MOP (attribut score sur <base>) prioritaire, sinon calcul
+        # depuis les libellés de postes « (Np) ».
+        score = entry_score(comp, controls_seq, control_name_map, radio_map) if comp is not None else 0
+        cells = []
+        for col in columns:
+            cell = row['cells'][col['key']]
+            state = cell['state']
+            if state == 'ok':
+                css = _loss_css_class(cell['loss'])
+                text = '+' + format_time(cell['loss']) if cell['loss'] > 0 else '★'
+                title = (f"{format_time(cell['time'])} — "
+                         f"{gettext('rang')} {cell['rank']} — "
+                         f"+{cell['pct']:.1f}%")
+            elif state == 'solo':
+                css = 'hm-solo'
+                text = format_time(cell['time'])
+                title = gettext("Seul coureur sur ce déroulé : pas de temps de référence")
+            elif state == 'miss':
+                css = 'hm-miss'
+                text = '—'
+                title = gettext("Déroulé non parcouru")
+            else:
+                css = 'hm-na'
+                text = comp.status_label if comp is not None else '—'
+                title = text
+            cells.append({'cls': css, 'text': text, 'title': title})
+        rows.append({
+            'id': row['id'], 'name': row['name'], 'org': row['org'],
+            'is_ok': row['is_ok'], 'rt': row['rt'],
+            'rt_fmt': format_time(row['rt']) if row['is_ok'] and row['rt'] else '—',
+            'score': score,
+            'total_loss': row['total_loss'],
+            'total_loss_fmt': format_time(row['total_loss']) if row['is_ok'] else '—',
+            'cells': cells,
+        })
+
+    tri = request.GET.get('tri', 'score')
+    if tri == 'perte':
+        rows.sort(key=lambda r: (not r['is_ok'], r['total_loss'] if r['is_ok'] else 0,
+                                 -r['score'], r['name'].lower()))
+    else:
+        rows.sort(key=lambda r: (not r['is_ok'], -r['score'],
+                                 r['rt'] if r['is_ok'] and r['rt'] else 0,
+                                 r['name'].lower()))
+
+    highlight = request.GET.get('leg', '')
+    no_data = not any(
+        any(c['cls'] in ('hm-best', 'hm-0', 'hm-1', 'hm-2', 'hm-3', 'hm-solo')
+            for c in row['cells'])
+        for row in rows
+    )
+
+    return render(request, 'results/score_heatmap.html', {
+        'competition': competition, 'cls': cls, 'course': course,
+        'columns': columns, 'rows': rows,
+        'n_runners': len(rows), 'n_legs': len(columns),
+        'tri': tri, 'highlight_leg': highlight,
+        'no_data': no_data, 'current_analysis': 'score_heatmap',
+        'score_race': True,
+        'partial_analysis': partial, 'n_ok': n_ok, 'n_total': n_total,
+    })
+
+
+def score_graph_analysis(request, cid, class_id):
+    """Graphe orienté des postes (course au score).
+
+    Nœuds = postes (+ départ, arrivée), arcs = déroulés réellement parcourus
+    par au moins un coureur (épaisseur = nombre de coureurs, libellé = meilleur
+    temps / temps médian). Le clic sur un arc renvoie vers la heatmap filtrée
+    sur ce tronçon.
+    """
+    competition, cls, competitors, course = _load_class_context(cid, class_id)
+    if not _score_race_for(cid, cls, course):
+        return _results_redirect(cid, class_id, course)
+    if _is_relay(cid, cls, course):
+        return redirect('results:relay_results', cid=cid, class_id=class_id)
+
+    if course is not None:
+        control_name_map = course.get('control_name_map', {})
+    else:
+        _, control_name_map = get_class_controls(cid, cls.id)
+    radio_map = get_radio_map(cid, [c.id for c in competitors])
+
+    partial, n_ok, n_total = _partial_analysis_info(competitors)
+    start_label, finish_label = gettext('Départ'), gettext('Arrivée')
+    legs_by_runner = build_legs_by_runner(competitors, radio_map)
+    graph = build_graph_data(legs_by_runner, control_name_map)
+
+    for node in graph['nodes']:
+        if node['kind'] == 'start':
+            node['label'] = start_label
+        elif node['kind'] == 'finish':
+            node['label'] = finish_label
+    for edge in graph['edges']:
+        key = (edge['from'], edge['to'])
+        edge['key'] = f"{key[0]}__{key[1]}"
+        edge['label'] = _score_leg_label(key, control_name_map, start_label, finish_label)
+        edge['best_fmt'] = format_time(edge['best'])
+        edge['median_fmt'] = format_time(round(edge['median']))
+
+    if course is not None:
+        heatmap_url = reverse('results:course_score_heatmap', args=[cid, class_id])
+    else:
+        heatmap_url = reverse('results:score_heatmap', args=[cid, class_id])
+
+    no_data = not graph['edges']
+    return render(request, 'results/score_graph.html', {
+        'competition': competition, 'cls': cls, 'course': course,
+        'graph_data': graph,
+        'heatmap_url': heatmap_url,
+        'n_nodes': len(graph['nodes']), 'n_edges': len(graph['edges']),
+        'n_runners': len(competitors),
+        'no_data': no_data, 'current_analysis': 'score_graph',
+        'score_race': True,
+        'partial_analysis': partial, 'n_ok': n_ok, 'n_total': n_total,
+    })
+
+
+def score_efficiency_analysis(request, cid, class_id):
+    """Efficacité d'une course au score : points rapportés au temps (points/min).
+
+    Classe les coureurs par points décroissantes puis temps croissant
+    (classement officiel), avec le rapport points/temps comme métrique
+    normalisée indépendante de l'ordre des postes.
+    """
+    competition, cls, competitors, course = _load_class_context(cid, class_id)
+    if not _score_race_for(cid, cls, course):
+        return _results_redirect(cid, class_id, course)
+    if _is_relay(cid, cls, course):
+        return redirect('results:relay_results', cid=cid, class_id=class_id)
+
+    if course is not None:
+        controls_seq = course['controls_seq']
+        control_name_map = course.get('control_name_map', {})
+    else:
+        controls_seq, control_name_map = get_class_controls(cid, cls.id)
+    radio_map = get_radio_map(cid, [c.id for c in competitors])
+
+    partial, n_ok, n_total = _partial_analysis_info(competitors)
+    org_map = get_org_map(cid)
+    rows = compute_efficiency(competitors, controls_seq, control_name_map, radio_map)
+    efficiency = []
+    for i, r in enumerate(rows):
+        efficiency.append({
+            'rank': i + 1,
+            'id': r['id'], 'name': r['name'], 'org': org_map.get(r['org'], ''),
+            'is_ok': r['is_ok'],
+            'rt_fmt': format_time(r['rt']) if r['is_ok'] and r['rt'] else '—',
+            'score': r['score'],
+            'ppm': round(r['points_per_min'], 2) if r['points_per_min'] is not None else None,
+        })
+    return render(request, 'results/score_efficiency.html', {
+        'competition': competition, 'cls': cls, 'course': course,
+        'rows': efficiency,
+        'n_runners': len(efficiency),
+        'no_data': not competitors, 'current_analysis': 'score_efficiency',
+        'score_race': True,
+        'partial_analysis': partial, 'n_ok': n_ok, 'n_total': n_total,
+    })
+
+
 # Relais (catégories uniquement)
 # ══════════════════════════════════════════════════════════════════════════════
 
@@ -1719,9 +2054,9 @@ def relay_results(request, cid, class_id):
     competition = get_object_or_404(Mopcompetition, cid=cid, id=1)
     if not competition_visible(cid):
         raise Http404
-    score_race  = is_score_race(cid)
     class_id    = _resolve_class_id(cid, class_id)
     cls         = get_object_or_404(Mopclass, cid=cid, id=class_id)
+    score_race  = is_score_race(cid, cls.id)
     teams_qs    = list(Mopteam.objects.filter(cid=cid, cls=class_id))
     org_map, org_nats = _org_maps(cid)
     finishers, non_finishers, leader_time = rank_finishers(

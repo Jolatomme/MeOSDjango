@@ -1,10 +1,12 @@
 {% load i18n %}
-<!-- Barre de navigation entre les analyses ──────────────────────────────────
+<!-- Barre de navigation entre les analyses ───────────────────────────────
    Partial UNIQUE pour les catégories ET les circuits.
    - course vide (None) → namespace results:*        (routes /class/<id>/…)
    - course (dict)      → namespace results:course_* (routes /course/<id>/…)
    - cls.name = nom réel (ex: 'H21') OU hash de circuit (ex: 'abc12345'),
      les deux formes sont acceptées par les routes <str:class_id>.
+   - score_race=True → analyses spécifiques course au score (les analyses
+     linéaires, qui supposent un ordre de postes imposé, sont masquées).
    Attendu : competition, cls, course, current_analysis.
 -->
 {% with ns=course|yesno:"results:course_,results:" %}
@@ -23,6 +25,24 @@
         <i class="bi bi-list-ol"></i><span>{% translate "Résultats" %}</span>
       </a>
 
+      {% if score_race %}
+      {# Course au score : analyses par déroulé (ordre des postes libre) #}
+      <a href="{% url ns|add:'score_graph' competition.cid cls.name %}"
+         class="analysis-tab {% if current_analysis == 'score_graph' %}active{% endif %}">
+        <i class="bi bi-diagram-2"></i><span>{% translate "Graphe des postes" %}</span>
+      </a>
+
+      <a href="{% url ns|add:'score_heatmap' competition.cid cls.name %}"
+         class="analysis-tab {% if current_analysis == 'score_heatmap' %}active{% endif %}">
+        <i class="bi bi-grid-3x3-gap-fill"></i><span>{% translate "Temps perdus" %}</span>
+      </a>
+
+      <a href="{% url ns|add:'score_efficiency' competition.cid cls.name %}"
+         class="analysis-tab {% if current_analysis == 'score_efficiency' %}active{% endif %}">
+        <i class="bi bi-trophy"></i><span>{% translate "Efficacité" %}</span>
+      </a>
+      {% else %}
+      {# Course linéaire : analyses classiques tronçon par tronçon #}
       <a href="{% url ns|add:'superman' competition.cid cls.name %}"
          class="analysis-tab {% if current_analysis == 'superman' %}active{% endif %}">
         <i class="bi bi-lightning-charge-fill"></i><span>Superman</span>
@@ -57,6 +77,7 @@
          class="analysis-tab {% if current_analysis == 'recapitulatif' %}active{% endif %}">
         <i class="bi bi-table"></i><span>{% translate "Récapitulatif" %}</span>
       </a>
+      {% endif %}
 
     </nav>
   </div>

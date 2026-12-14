@@ -262,8 +262,10 @@ def process_class(cid: int, elem: ET.Element):
     <cls id="1" ord="10" radio="70">H21E</cls>
     <cls id="2" ord="20" radio="31,32;33">Relais</cls>  ← leg1: 31,32 / leg2: 33
     <cls id="3" ord="30" radio="">H35</cls>             ← pas de radio
+    <cls id="4" ord="40" radio="" usescore="true" tlimit="45000">Score</cls>
 
     BUG CORRIGÉ : radio est un ATTRIBUT, pas un élément enfant.
+    Course au score : attributs usescore="true" et tlimit (dixièmes).
     """
     id_ = int(elem.get('id'))
 
@@ -288,7 +290,16 @@ def process_class(cid: int, elem: ET.Element):
     
     ord_ = int(elem.get('ord', 0))
     fields = {'name': name, 'ord': ord_}
-    
+
+    # Course au score : attributs usescore / tlimit — stockés seulement s'ils
+    # sont présents, pour ne pas écraser les valeurs d'un MOPDiff partiel.
+    usescore_attr = elem.get('usescore')
+    if usescore_attr is not None:
+        fields['usescore'] = 1 if usescore_attr.strip().lower() == 'true' else 0
+    tlimit_attr = elem.get('tlimit')
+    if tlimit_attr is not None and tlimit_attr.strip():
+        fields['tlimit'] = int(tlimit_attr.strip())
+
     _upsert('mopClass', cid, id_, fields)
 
     # radio est un ATTRIBUT (ex: radio="70" ou radio="31,32;33" ou radio="")
@@ -360,6 +371,8 @@ def process_competitor(cid: int, elem: ET.Element):
       prel    : résultat préliminaire (arrivé mais carte non lue) — attribut
                 "true" sur <base> ; absent = résultat officiel (carte lue).
       competing : a pointé mais pas encore arrivé — attribut "true" sur <cmp>
+      score   : points du coureur en course au score (attribut sur <base>)
+      penalty : pénalité en points (attribut sur <base>)
     """
     id_ = int(elem.get('id'))
 
@@ -414,6 +427,15 @@ def process_competitor(cid: int, elem: ET.Element):
     nat_attr = base.get('nat')
     if nat_attr is not None:
         fields['nat'] = nat_attr.strip().upper()[:8]
+
+    # Course au score : score / pénalité remontés par le MOP — stockés
+    # seulement si présents (NULL sinon, pour distinguer « non envoyé »).
+    score_attr = base.get('score')
+    if score_attr is not None and score_attr.strip():
+        fields['score'] = int(float(score_attr.strip()))
+    penalty_attr = base.get('penalty')
+    if penalty_attr is not None and penalty_attr.strip():
+        fields['penalty'] = int(float(penalty_attr.strip()))
 
     inp = _find(elem, 'input')
     if inp is not None:

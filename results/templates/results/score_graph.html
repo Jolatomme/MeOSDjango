@@ -1,0 +1,95 @@
+{% extends "results/base.html" %}
+{% load i18n %}
+{% load static %}
+{% block title %}{% translate "Graphe des postes" %} — {{ cls.name }} — {{ SITE_NAME }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'results/css/analysis.css' %}">{% endblock %}
+
+{% block page_header %}
+<div class="co-page-header">
+  <div class="container">
+    <nav aria-label="breadcrumb" class="co-breadcrumb">
+      <ol class="breadcrumb mb-2 small">
+        <li class="breadcrumb-item"><a href="{% url 'results:home' %}">{% translate "Accueil" %}</a></li>
+        <li class="breadcrumb-item">
+          <a href="{% url 'results:competition_detail' competition.cid %}">{{ competition.name }}</a>
+        </li>
+        <li class="breadcrumb-item">
+          <a href="{% if course %}{% url 'results:course_results' competition.cid course.hash %}{% else %}{% url 'results:class_results' competition.cid cls.name %}{% endif %}">{% if course %}{{ course.display_name }}{% else %}{{ cls.name }}{% endif %}</a>
+        </li>
+        <li class="breadcrumb-item active">{% translate "Graphe des postes" %}</li>
+      </ol>
+    </nav>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h1>
+          <i class="bi bi-diagram-2 me-2 opacity-75" style="color:var(--co-gold)"></i>{% translate "Graphe des postes" %}
+        </h1>
+        {% if course %}
+        <div class="opacity-75 small mt-1">{{ course.display_name }} — {{ competition.name }}</div>
+        {% else %}
+        <div class="opacity-75 small mt-1">{{ cls.name }} — {{ competition.name }}</div>
+        {% endif %}
+      </div>
+      {% if not no_data %}
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="badge bg-light text-dark fs-6">{% blocktranslate count n=n_runners %}{{ n }} coureur{% plural %}{{ n }} coureurs{% endblocktranslate %}</span>
+        <span class="badge bg-light text-dark fs-6">{% blocktranslate count n=n_nodes %}{{ n }} poste{% plural %}{{ n }} postes{% endblocktranslate %}</span>
+        <span class="badge bg-light text-dark fs-6">{% blocktranslate count n=n_edges %}{{ n }} déroulé{% plural %}{{ n }} déroulés{% endblocktranslate %}</span>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% include 'results/analysis_tabs.html' %}
+{% endblock %}
+
+{% block content %}
+
+{% if no_data %}
+<div class="co-card text-center p-5 text-muted">
+  <i class="bi bi-diagram-2 fs-1 d-block mb-3 opacity-25"></i>
+  {% translate "Pas assez de données pour cette analyse." %}
+</div>
+{% else %}
+
+<div class="co-card mb-3">
+  <div class="p-3 small text-muted">
+    {% translate "Arcs = déroulés réellement parcourus par au moins un coureur (un tronçon parcouru dans les deux sens forme deux arcs). L'épaisseur d'un arc est proportionnelle au nombre de coureurs l'ayant parcouru ; le libellé indique le meilleur temps et le temps médian. Cliquez sur un arc pour ouvrir la heatmap des temps perdus sur ce tronçon." %}
+  </div>
+</div>
+
+<div class="co-card mb-4">
+  <div class="co-card-header">
+    <i class="bi bi-diagram-2 me-2"></i>{% translate "Graphe des postes" %}
+  </div>
+  <div class="p-3">
+    <div id="scoreGraph" class="score-graph" role="img"
+         aria-label="{% translate 'Graphe des postes parcourus' %}"></div>
+  </div>
+</div>
+
+{{ graph_data|json_script:"scoreGraphData" }}
+
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'results/js/score-graph.js' %}"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var data = COUtils.readJSONScript('scoreGraphData');
+    if (data && window.ScoreGraph) {
+      ScoreGraph.init({
+        containerId: 'scoreGraph',
+        data: data,
+        heatmapUrl: "{{ heatmap_url }}",
+        strings: {
+          runners: "{% translate 'coureurs' %}",
+          best: "{% translate 'Meilleur temps' %}",
+          median: "{% translate 'Médian' %}",
+        }
+      });
+    }
+  });
+</script>
+{% endblock %}
