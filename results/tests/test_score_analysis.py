@@ -431,3 +431,85 @@ class TestAnalysisTabsScoreRace:
         html = render_to_string('results/analysis_tabs.html', ctx)
         assert 'course/abc12345/score-graph' in html
         assert 'course/abc12345/score-heatmap' in html
+
+
+# ── MOP score : détection par catégorie (usescore) et score remonté ────────
+
+from unittest.mock import MagicMock as _MM
+from results.services import is_score_race, entry_score, rank_finishers_score
+
+
+class TestIsScoreRacePerClass:
+    """La course au score est définie par catégorie : attribut MOP usescore."""
+
+    @patch('results.services.Mopclass')
+    @patch('results.services.CompetitionConfig')
+    def test_usescore_true_detecte(self, MockCfg, MockCls):
+        MockCls.objects.filter.return_value.first.return_value = _MM(usescore=True)
+        MockCfg.objects.filter.return_value.first.return_value = None
+        assert is_score_race(1, 10) is True
+
+    @patch('results.services.Mopclass')
+    @patch('results.services.CompetitionConfig')
+    def test_usescore_false_pas_score(self, MockCfg, MockCls):
+        MockCls.objects.filter.return_value.first.return_value = _MM(usescore=False)
+        MockCfg.objects.filter.return_value.first.return_value = _MM(score_race=True)
+        # la classe existe et dit non-score : le MOP est autorité pour la catégorie
+        assert is_score_race(1, 10) is False
+
+    @patch('results.services.Mopclass')
+    @patch('results.services.CompetitionConfig')
+    def test_sans_cls_repli_config(self, MockCfg, MockCls):
+        MockCfg.objects.filter.return_value.first.return_value = _MM(score_race=True)
+        assert is_score_race(1) is True
+        assert is_score_race(1, None) is True
+
+    @patch('results.services.Mopclass')
+    @patch('results.services.CompetitionConfig')
+    def test_cls_inconnue_repli_config(self, MockCfg, MockCls):
+        MockCls.objects.filter.return_value.first.return_value = None
+        MockCfg.objects.filter.return_value.first.return_value = _MM(score_race=False)
+        assert is_score_race(1, 999) is False
+
+    @patch('results.services.Mopclass', side_effect=Exception('db down'))
+    @patch('results.services.CompetitionConfig')
+    def test_erreur_db_repli_config(self, MockCfg, _MockCls):
+        MockCfg.objects.filter.return_value.first.return_value = _MM(score_race=True)
+        assert is_score_race(1, 10) is True
+
+
+class TestEntryScore:
+    """entry_score : score MOP (mopCompetitor.score) prioritaire, sinon calcul
+    depuis les libellés de postes « (Np) »."""
+
+    def test_score_mop_prioritaire(self):
+        c = SimpleNamespace(id=1, score=68, penalty=0)
+        # même avec des postes « (3p) » poinçonnés, le score MOP gagne
+        seq = [{'ctrl_id': 32, 'ctrl_name': '222 (3p)'}]
+        radio = {1: {32: 1000}}
+        assert entry_score(c, seq, {32: '222 (3p)'}, radio) == 68
+
+    def test_repli_calcul_si_score_null(self):
+        c = SimpleNamespace(id=1, score=None, penalty=None)
+        seq = [{'ctrl_id': 32, 'ctrl_name': '222 (3p)'}, {'ctrl_id': 33, 'ctrl_name': '33 (5p)'}]
+        radio = {1: {32: 1000, 33: 2000}}
+        assert entry_score(c, seq, {32: '222 (3p)', 33: '33 (5p)'}, radio) == 8
+
+    def test_repli_si_attr_absent(self):
+        c = SimpleNamespace(id=1)   # pas d'attribut score du tout
+        seq = [{'ctrl_id': 32, 'ctrl_name': '222 (3p)'}]
+        radio = {1: {32: 1000}}
+        assert entry_score(c, seq, {32: '222 (3p)'}, radio) == 3
+
+
+class TestRankFinishersScoreMop:
+    def test_classement_avec_score_mop(self):
+        """Deux coureurs : le score MOP l'emporte sur le calcul par libellés."""
+        c1 = SimpleNamespace(id=1, rt=3000, stat=STAT_OK, is_ok=True, score=68, penalty=0)
+        c2 = SimpleNamespace(id=2, rt=2000, stat=STAT_OK, is_ok=True, score=60, penalty=0)
+        seq = [{'ctrl_id': 31, 'ctrl_name': '31'}]
+        finishers, _, _, leader_score = rank_finishers_score(
+            [c1, c2], seq, {31: '31'}, {1: {}, 2: {}})
+        assert [f.id for f in finishers] == [1, 2]     # 68 pts devant 60 malgré un temps plus long
+        assert leader_score == 68
+        assert finishers[0].penalty == 0

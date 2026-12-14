@@ -20,7 +20,7 @@ Conventions :
 
 from statistics import median
 
-from .services import compute_runner_score, extract_control_points
+from .services import entry_score, extract_control_points
 
 START_NODE = 'start'
 FINISH_NODE = 'finish'
@@ -288,7 +288,9 @@ def compute_efficiency(runners, controls_seq, control_name_map, radio_map):
     """
     rows = []
     for c in runners:
-        score = compute_runner_score(c.id, controls_seq, control_name_map, radio_map)
+        # Score remonté par le MOP (attribut score) prioritaire, sinon
+        # calcul depuis les libellés de postes « 222 (3p) ».
+        score = entry_score(c, controls_seq, control_name_map, radio_map)
         rt = getattr(c, 'rt', None)
         is_ok = bool(getattr(c, 'is_ok', False))
         ppm = (score * 600.0 / rt) if (is_ok and rt and rt > 0) else None

@@ -127,7 +127,7 @@
           {% endif %}
           {% if score_race %}
           <td class="text-end score-col">
-            {% if comp.is_ok %}{{ comp.score|floatformat }}
+            {% if comp.is_ok %}{{ comp.score|floatformat }}{% if comp.penalty %} <span class="text-danger small" title="{% translate "Pénalité" %}">(−{{ comp.penalty }})</span>{% endif %}
             {% else %}<span class="text-muted">—</span>
             {% endif %}
           </td>

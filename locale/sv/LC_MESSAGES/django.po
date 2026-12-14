@@ -4011,3 +4011,6 @@ msgid "{{ n }} déroulé"
 msgid_plural "{{ n }} déroulés"
 msgstr[0] "{{ n }} sträcka"
 msgstr[1] "{{ n }} sträckor"
+
+msgid "Pénalité"
+msgstr "Straff"

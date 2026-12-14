@@ -4071,3 +4071,6 @@ msgid "{{ n }} déroulé"
 msgid_plural "{{ n }} déroulés"
 msgstr[0] "{{ n }} Abschnitt"
 msgstr[1] "{{ n }} Abschnitte"
+
+msgid "Pénalité"
+msgstr "Strafe"

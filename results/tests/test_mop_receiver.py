@@ -1377,3 +1377,96 @@ class TestNameAttribute:
 
         fields = mock_upsert.call_args[0][3]
         assert fields['name'] == 'Test Team'
+
+
+# ── Attributs course au score (MOP : usescore/tlimit sur <cls>, score/penalty sur <base>) ──
+
+class TestScoreRaceAttributes:
+    """Course au score : <cls usescore="true" tlimit="45000"> et
+    <base … score="68" penalty="0">. Stockés seulement si présents."""
+
+    @patch('results.mop_receiver.connection')
+    @patch('results.mop_receiver._update_link_table')
+    @patch('results.mop_receiver._upsert')
+    def test_cls_usescore_tlimit_stockes(self, mock_upsert, mock_link, mock_conn):
+        cur = MagicMock()
+        mock_conn.cursor.return_value.__enter__ = lambda s: cur
+        mock_conn.cursor.return_value.__exit__  = MagicMock(return_value=False)
+        el = elem('cls', {'id': '1', 'ord': '10', 'radio': '',
+                          'usescore': 'true', 'tlimit': '45000'}, text='Dame')
+        process_class(1, el)
+        fields = mock_upsert.call_args[0][3]
+        assert fields['usescore'] == 1
+        assert fields['tlimit'] == 45000
+
+    @patch('results.mop_receiver._update_link_table')
+    @patch('results.mop_receiver._upsert')
+    def test_cls_sans_usescore_non_ecrase(self, mock_upsert, mock_link):
+        """MOPDiff partiel sans usescore : la colonne n'est pas touchée."""
+        el = elem('cls', {'id': '1', 'ord': '10', 'radio': '70'}, text='H21E')
+        process_class(1, el)
+        fields = mock_upsert.call_args[0][3]
+        assert 'usescore' not in fields
+        assert 'tlimit' not in fields
+
+    @patch('results.mop_receiver._update_link_table')
+    @patch('results.mop_receiver._upsert')
+    def test_cls_usescore_false(self, mock_upsert, mock_link):
+        el = elem('cls', {'id': '2', 'ord': '20', 'radio': '31', 'usescore': 'false'}, text='H21')
+        process_class(1, el)
+        fields = mock_upsert.call_args[0][3]
+        assert fields['usescore'] == 0
+
+    @patch('results.mop_receiver.connection')
+    @patch('results.mop_receiver._upsert')
+    def test_cmp_score_penalty_stockes(self, mock_upsert, mock_conn):
+        cur = MagicMock()
+        mock_conn.cursor.return_value.__enter__ = lambda s: cur
+        mock_conn.cursor.return_value.__exit__  = MagicMock(return_value=False)
+
+        el = elem('cmp', {'id': '460', 'card': '8090468'}, children=[
+            ('base', {'org': '404', 'cls': '2', 'stat': '1', 'st': '378000',
+                      'rt': '37990', 'score': '68', 'penalty': '0',
+                      'bib': 'H75', 'nat': 'FRA'}, 'KELLER, Jacques'),
+            ('input', {'it': '0', 'tstat': '1'}, None),
+        ])
+        process_competitor(1, el)
+
+        fields = mock_upsert.call_args[0][3]
+        assert fields['score'] == 68
+        assert fields['penalty'] == 0
+
+    @patch('results.mop_receiver.connection')
+    @patch('results.mop_receiver._upsert')
+    def test_cmp_sans_score_non_ecrase(self, mock_upsert, mock_conn):
+        """MOPDiff partiel sans score/penalty : colonnes non touchées."""
+        cur = MagicMock()
+        mock_conn.cursor.return_value.__enter__ = lambda s: cur
+        mock_conn.cursor.return_value.__exit__  = MagicMock(return_value=False)
+
+        el = elem('cmp', {'id': '5490'}, children=[
+            ('base', {'org': '515', 'cls': '1', 'stat': '1',
+                      'st': '370800', 'rt': '71480'}, 'Jonas Svensson'),
+        ])
+        process_competitor(1, el)
+        fields = mock_upsert.call_args[0][3]
+        assert 'score' not in fields
+        assert 'penalty' not in fields
+
+    @patch('results.mop_receiver.connection')
+    @patch('results.mop_receiver._upsert')
+    def test_cmp_penalty_stockes(self, mock_upsert, mock_conn):
+        """ pénalité > 0 (temps limite dépassé) bien transmise."""
+        cur = MagicMock()
+        mock_conn.cursor.return_value.__enter__ = lambda s: cur
+        mock_conn.cursor.return_value.__exit__  = MagicMock(return_value=False)
+
+        el = elem('cmp', {'id': '47399'}, children=[
+            ('base', {'org': '615', 'cls': '2', 'stat': '1', 'st': '378000',
+                      'rt': '66620', 'score': '1', 'penalty': '37'},
+             'PAYEN, Julian'),
+        ])
+        process_competitor(1, el)
+        fields = mock_upsert.call_args[0][3]
+        assert fields['score'] == 1
+        assert fields['penalty'] == 37
