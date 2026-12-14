@@ -415,8 +415,9 @@ label {
   border-bottom-color: var(--co-border-soft);
 }
 
-/* Champs longs de la configuration compétition : site de l'organisateur,
-   lien Livelox, clé API, jeton de gestion. */
+/* Champs longs de la configuration compétition : organisateur, site de
+   l'organisateur, lien Livelox, clé API, jeton de gestion. */
+.form-row.field-organizer input,
 .form-row.field-homepage input,
 .form-row.field-livelox input,
 .form-row.field-api_key input,

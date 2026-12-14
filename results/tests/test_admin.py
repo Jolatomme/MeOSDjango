@@ -168,12 +168,13 @@ class TestCompetitionConfigAdmin:
                 request, obj=CompetitionConfig(cid=5), change=True,
             )
         assert 'created_at' not in form_class.base_fields
+        assert 'organizer' in form_class.base_fields
         assert 'homepage' in form_class.base_fields
         assert 'livelox' in form_class.base_fields
         assert 'logo' in form_class.base_fields
         assert 'remove_logo' not in form_class.base_fields
         assert inst.fieldsets[1][1]['fields'] == (
-            'homepage', 'livelox', 'logo',
+            'organizer', 'homepage', 'livelox', 'logo',
         )
         assert inst.fieldsets[1][1]['classes'] == ('co-race-info',)
 
@@ -195,8 +196,9 @@ class TestCompetitionConfigAdminForm:
             )
         return form, MockCompetition
 
-    def test_initial_homepage_livelox_et_lien_logo_actuel(self):
+    def test_initial_organizer_homepage_livelox_et_lien_logo_actuel(self):
         competition = MagicMock(
+            organizer='COCS 73',
             homepage='https://club.example',
             livelox='https://livelox.example/42',
             logo='logo-abc123.png',
@@ -204,6 +206,7 @@ class TestCompetitionConfigAdminForm:
         form, MockCompetition = self._form(competition)
 
         MockCompetition.objects.filter.assert_called_once_with(cid=5, id=1)
+        assert form.initial['organizer'] == 'COCS 73'
         assert form.initial['homepage'] == 'https://club.example'
         assert form.initial['livelox'] == 'https://livelox.example/42'
         help_text = str(form.fields['logo'].help_text)
@@ -214,14 +217,18 @@ class TestCompetitionConfigAdminForm:
     def test_sans_ligne_mopcompetition(self):
         form, _ = self._form(None)
         assert form._competition is None
+        assert form.initial.get('organizer', '') == ''
         assert form.initial.get('homepage', '') == ''
         assert form.initial.get('livelox', '') == ''
 
     @patch('results.admin.delete_org_logo')
     def test_save_livelox_seul(self, mock_delete):
-        competition = MagicMock(homepage='', livelox='', logo='')
+        competition = MagicMock(
+            organizer='', homepage='', livelox='', logo='',
+        )
         form, MockCompetition = self._form(competition)
         form.cleaned_data = {
+            'organizer': '',
             'homepage': '',
             'livelox': 'https://livelox.example/99',
             'logo': None,
@@ -236,12 +243,35 @@ class TestCompetitionConfigAdminForm:
         mock_delete.assert_not_called()
 
     @patch('results.admin.delete_org_logo')
-    def test_save_homepage_seul(self, mock_delete):
+    def test_save_organizer_seul(self, mock_delete):
         competition = MagicMock(
-            homepage='https://ancien.example', livelox='', logo='',
+            organizer='Ancien club', homepage='', livelox='', logo='',
         )
         form, MockCompetition = self._form(competition)
         form.cleaned_data = {
+            'organizer': 'Echo 73',
+            'homepage': '',
+            'livelox': '',
+            'logo': None,
+        }
+
+        with patch('results.admin.Mopcompetition', MockCompetition):
+            form.save_competition_fields()
+
+        MockCompetition.objects.filter.return_value.update.assert_called_once_with(
+            organizer='Echo 73',
+        )
+        mock_delete.assert_not_called()
+
+    @patch('results.admin.delete_org_logo')
+    def test_save_homepage_seul(self, mock_delete):
+        competition = MagicMock(
+            organizer='', homepage='https://ancien.example',
+            livelox='', logo='',
+        )
+        form, MockCompetition = self._form(competition)
+        form.cleaned_data = {
+            'organizer': '',
             'homepage': 'https://nouveau.example',
             'livelox': '',
             'logo': None,
@@ -259,10 +289,13 @@ class TestCompetitionConfigAdminForm:
     @patch('results.admin.save_org_logo', return_value='logo-new.png')
     def test_save_nouveau_logo_remplace_l_ancien(self, mock_save, mock_delete):
         from django.core.files.uploadedfile import SimpleUploadedFile
-        competition = MagicMock(homepage='', livelox='', logo='logo-old.png')
+        competition = MagicMock(
+            organizer='', homepage='', livelox='', logo='logo-old.png',
+        )
         form, MockCompetition = self._form(competition)
         upload = SimpleUploadedFile('club.png', b'\x89PNG\r\n\x1a\nx')
         form.cleaned_data = {
+            'organizer': '',
             'homepage': '',
             'livelox': '',
             'logo': upload,
@@ -279,11 +312,13 @@ class TestCompetitionConfigAdminForm:
 
     def test_save_sans_changement_ne_touche_pas_a_la_base(self):
         competition = MagicMock(
+            organizer='COCS 73',
             homepage='https://club.example',
             livelox='https://livelox.example/42', logo='logo-old.png',
         )
         form, MockCompetition = self._form(competition)
         form.cleaned_data = {
+            'organizer': 'COCS 73',
             'homepage': 'https://club.example',
             'livelox': 'https://livelox.example/42',
             'logo': None,
@@ -296,6 +331,7 @@ class TestCompetitionConfigAdminForm:
     def test_save_sans_competition_ne_touche_pas_a_la_base(self):
         form, MockCompetition = self._form(None)
         form.cleaned_data = {
+            'organizer': 'Club',
             'homepage': 'https://x.example',
             'livelox': 'https://x.example',
             'logo': None,
@@ -312,6 +348,7 @@ class TestCompetitionConfigAdminForm:
         from results.models import CompetitionConfig
 
         competition = MagicMock(
+            organizer='COCS 73',
             homepage='https://club.example',
             livelox='https://livelox.example/42',
             logo='logo-abc.png',
@@ -319,7 +356,8 @@ class TestCompetitionConfigAdminForm:
         form, _ = self._form(competition)
         fieldset = Fieldset(
             form, name="Informations de la course",
-            fields=['homepage', 'livelox', 'logo'], classes=('co-race-info',),
+            fields=['organizer', 'homepage', 'livelox', 'logo'],
+            classes=('co-race-info',),
         )
         html = render_to_string(
             'admin/results/competitionconfig/fieldset.html',
@@ -332,9 +370,11 @@ class TestCompetitionConfigAdminForm:
                 'competition_logo': 'logo-abc.png',
             },
         )
+        assert 'name="organizer"' in html
         assert 'name="homepage"' in html
         assert 'name="livelox"' in html
         assert 'name="logo"' in html
+        assert 'value="COCS 73"' in html
         assert 'value="https://club.example"' in html
         assert '<img src="/org_logo/logo-abc.png"' in html
 
@@ -347,7 +387,8 @@ class TestCompetitionConfigAdminForm:
         form = CompetitionConfigAdminForm(instance=CompetitionConfig())
         fieldset = Fieldset(
             form, name="Informations de la course",
-            fields=['homepage', 'livelox', 'logo'], classes=('co-race-info',),
+            fields=['organizer', 'homepage', 'livelox', 'logo'],
+            classes=('co-race-info',),
         )
         context = {
             'fieldset': fieldset,

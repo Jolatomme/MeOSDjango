@@ -91,16 +91,19 @@ def clear_competition(cid: int):
     logger.info("clear_competition: cid=%s effacé", cid)
 
 
-# Champs de mopCompetition renseignés côté site (formulaire) et absents du
-# protocole MOP : MeOS les efface à chaque MOPComplete, on les préserve.
-PRESERVED_COMPETITION_FIELDS = ('livelox', 'logo')
+# Champs de mopCompetition gérés côté site (formulaire admin/gestion) et que
+# MeOS efface à chaque MOPComplete : on les préserve.
+#   - livelox/logo : absents du protocole MOP → toujours réécrits ;
+#   - organizer   : présent dans le protocole → un import ne l'efface jamais,
+#     mais une valeur explicite (MeOS/IOF non vide) reste prioritaire.
+PRESERVED_COMPETITION_FIELDS = ('organizer', 'livelox', 'logo')
 
 
 def _get_preserved_competition_fields(cid: int) -> dict:
     """Lit les champs à préserver avant clear_competition (MOPComplete).
 
     Lève l'exception si la lecture échoue : un schéma incomplet (colonne
-    ``livelox``/``logo`` absente) doit faire échouer tout le document MOP,
+    préservée absente) doit faire échouer tout le document MOP,
     jamais produire un ``OK`` après un import partiel.
     """
     cols = ", ".join(f"`{c}`" for c in PRESERVED_COMPETITION_FIELDS)
@@ -120,14 +123,37 @@ def _get_preserved_competition_fields(cid: int) -> dict:
 
 
 def _restore_preserved_competition_fields(cid: int, fields: dict):
-    """Réécrit les champs préservés après réinsertion (MOPComplete)."""
+    """Réécrit les champs préservés après réinsertion (MOPComplete).
+
+    Un champ préservé n'est jamais effacé par un import : il n'est réécrit
+    que si la valeur fraîchement importée est vide — une valeur explicite de
+    l'import (organizer MeOS/IOF renseigné) reste prioritaire. livelox/logo
+    n'existent pas dans le protocole MOP : toujours vides après import, donc
+    toujours restaurés.
+    """
     if not fields:
         return
-    set_clause = ", ".join(f"`{k}`=%s" for k in fields)
+    cols = list(fields)
+    select_clause = ", ".join(f"`{c}`" for c in cols)
     with connection.cursor() as cur:
         cur.execute(
+            f"SELECT {select_clause} FROM `mopCompetition` WHERE cid=%s AND id=1",
+            [cid],
+        )
+        row = cur.fetchone()
+        if not row:
+            return
+        restore = {
+            col: value
+            for col, value, current in zip(cols, fields.values(), row)
+            if value and not (current or '')
+        }
+        if not restore:
+            return
+        set_clause = ", ".join(f"`{k}`=%s" for k in restore)
+        cur.execute(
             f"UPDATE `mopCompetition` SET {set_clause} WHERE cid=%s AND id=1",
-            list(fields.values()) + [cid],
+            list(restore.values()) + [cid],
         )
 
 
@@ -227,7 +253,22 @@ def process_competition(cid: int, elem: ET.Element):
     zerotime_attr = elem.get('zerotime')
     if zerotime_attr is not None:
         fields['zerotime'] = zerotime_attr.strip()
-    
+
+    # Un import ne doit pas effacer un organisateur renseigné côté site
+    # (admin/gestion) : seule une valeur explicite (MeOS/IOF) le remplace.
+    # Sur MOPComplete la ligne vient d'être effacée (clear_competition), la
+    # préservation se fait via PRESERVED_COMPETITION_FIELDS ; sur MOPDiff la
+    # ligne existe encore, on garde donc la valeur courante.
+    if not fields['organizer']:
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT organizer FROM `mopCompetition` WHERE cid=%s AND id=1",
+                [cid],
+            )
+            row = cur.fetchone()
+        if row and row[0]:
+            fields.pop('organizer')
+
     _upsert('mopCompetition', cid, 1, fields)
 
 

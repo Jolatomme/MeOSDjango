@@ -37,12 +37,17 @@ MEOS_TABLES = [
 class CompetitionConfigAdminForm(forms.ModelForm):
     """Formulaire admin de la configuration, enrichi des champs de course.
 
-    ``homepage``, ``livelox`` et ``logo`` appartiennent à ``mopCompetition``
-    (table MeOS non gérée par Django) : ils sont exposés ici pour pouvoir les
-    modifier après la création de la course, sans passer par le lien privé de
-    gestion.
+    ``organizer``, ``homepage``, ``livelox`` et ``logo`` appartiennent à
+    ``mopCompetition`` (table MeOS non gérée par Django) : ils sont exposés ici
+    pour pouvoir les modifier après la création de la course, sans passer par
+    le lien privé de gestion.
     """
 
+    organizer = forms.CharField(
+        label=gettext_lazy("Organisateur / club"),
+        max_length=64,
+        required=False,
+    )
     homepage = forms.URLField(
         label=gettext_lazy("Site web de l'organisateur"),
         max_length=128,
@@ -76,6 +81,9 @@ class CompetitionConfigAdminForm(forms.ModelForm):
             )
         if self._competition is not None:
             self.initial.setdefault(
+                'organizer', self._competition.organizer or '',
+            )
+            self.initial.setdefault(
                 'homepage', self._competition.homepage or '',
             )
             self.initial.setdefault(
@@ -99,13 +107,17 @@ class CompetitionConfigAdminForm(forms.ModelForm):
                 )
 
     def save_competition_fields(self):
-        """Reporte homepage/livelox/logo sur ``mopCompetition`` (cid, id=1)."""
+        """Reporte organizer/homepage/livelox/logo sur ``mopCompetition`` (cid, id=1)."""
         competition = self._competition
         cleaned = getattr(self, 'cleaned_data', None)
         if competition is None or not cleaned:
             return
 
         changes = {}
+
+        organizer = cleaned.get('organizer') or ''
+        if (competition.organizer or '') != organizer:
+            changes['organizer'] = organizer
 
         homepage = cleaned.get('homepage') or ''
         if (competition.homepage or '') != homepage:
@@ -154,7 +166,7 @@ class CompetitionConfigAdmin(admin.ModelAdmin):
             'fields': ('cid', 'frozen', 'visible', 'deleted', 'score_race'),
         }),
         (gettext_lazy("Informations de la course"), {
-            'fields': ('homepage', 'livelox', 'logo'),
+            'fields': ('organizer', 'homepage', 'livelox', 'logo'),
             'classes': ('co-race-info',),
         }),
         (gettext_lazy("Accès MeOS"), {
@@ -173,7 +185,8 @@ class CompetitionConfigAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
         if not change and getattr(obj, 'cid', None) is not None:
             mip_services.ensure_race_config(obj.cid)
-        # Le formulaire porte livelox/logo, absents du modèle CompetitionConfig.
+        # Le formulaire porte organizer/homepage/livelox/logo, absents du
+        # modèle CompetitionConfig.
         # Le formulaire inline du changelist (list_editable) est généré par
         # Django : il ne porte pas ces champs et donc pas cette méthode.
         save_race_info = getattr(form, 'save_competition_fields', None)

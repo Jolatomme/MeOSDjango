@@ -774,13 +774,82 @@ class TestProcessCompetition:
         assert fields['organizer'] == 'OK Linné'
         assert fields['homepage'] == 'http://x'
 
+    @patch('results.mop_receiver._upsert')
+    @patch('results.mop_receiver.connection')
+    def test_organizer_vide_nefface_pas_la_valeur_site(self, mock_conn, mock_upsert):
+        """MOPDiff avec organizer vide : un organisateur renseigné côté site
+        (admin/gestion) survit — l'import ne fournit rien, il n'efface pas."""
+        from results.mop_receiver import process_competition
+        cur = MagicMock()
+        cur.fetchone.return_value = ('Echo 73',)
+        mock_conn.cursor.return_value.__enter__ = lambda s: cur
+        mock_conn.cursor.return_value.__exit__ = MagicMock(return_value=False)
 
-# ─── Préservation de mopCompetition.livelox / .logo sur MOPComplete ────────────
+        el = elem('competition', {'date': '2026-01-01'}, text='Course Test')
+        process_competition(1, el)
+
+        fields = mock_upsert.call_args[0][3]
+        assert 'organizer' not in fields
+        assert 'SELECT organizer' in cur.execute.call_args[0][0]
+
+    @patch('results.mop_receiver._upsert')
+    @patch('results.mop_receiver.connection')
+    def test_organizer_vide_sans_ligne_ecrit_vide(self, mock_conn, mock_upsert):
+        """Première insertion (ligne absente) : organizer vide est écrit."""
+        from results.mop_receiver import process_competition
+        cur = MagicMock()
+        cur.fetchone.return_value = None
+        mock_conn.cursor.return_value.__enter__ = lambda s: cur
+        mock_conn.cursor.return_value.__exit__ = MagicMock(return_value=False)
+
+        el = elem('competition', {'date': '2026-01-01'}, text='Course Test')
+        process_competition(1, el)
+
+        fields = mock_upsert.call_args[0][3]
+        assert fields['organizer'] == ''
+
+    @patch('results.mop_receiver._upsert')
+    @patch('results.mop_receiver.connection')
+    def test_organizer_vide_valeur_site_vide_ecrit_vide(self, mock_conn, mock_upsert):
+        """Valeur conservée déjà vide : l'import écrit vide (rien à préserver)."""
+        from results.mop_receiver import process_competition
+        cur = MagicMock()
+        cur.fetchone.return_value = ('',)
+        mock_conn.cursor.return_value.__enter__ = lambda s: cur
+        mock_conn.cursor.return_value.__exit__ = MagicMock(return_value=False)
+
+        el = elem('competition', {'date': '2026-01-01'}, text='Course Test')
+        process_competition(1, el)
+
+        fields = mock_upsert.call_args[0][3]
+        assert fields['organizer'] == ''
+
+    @patch('results.mop_receiver._upsert')
+    @patch('results.mop_receiver.connection')
+    def test_organizer_explicite_ne_lit_pas_la_base(self, mock_conn, mock_upsert):
+        """Organizer fourni par l'import (MeOS/IOF) : valeur explicite
+        prioritaire, aucune lecture de la valeur conservée."""
+        from results.mop_receiver import process_competition
+        cur = MagicMock()
+        mock_conn.cursor.return_value.__enter__ = lambda s: cur
+        mock_conn.cursor.return_value.__exit__ = MagicMock(return_value=False)
+
+        el = elem('competition', {'date': '2026-01-01', 'organizer': 'OK Melin'},
+                  text='Course Test')
+        process_competition(1, el)
+
+        fields = mock_upsert.call_args[0][3]
+        assert fields['organizer'] == 'OK Melin'
+        mock_conn.cursor.assert_not_called()
+
+
+# ─── Préservation de mopCompetition.organizer/.livelox/.logo sur MOPComplete ───
 
 class TestPreserveLivelox:
-    """livelox/logo sont renseignés côté site (formulaire), absents du protocole
-    MOP : MeOS efface mopCompetition à chaque MOPComplete — les valeurs doivent
-    survivre (PRESERVED_COMPETITION_FIELDS)."""
+    """organizer/livelox/logo sont gérés côté site (admin, formulaire de
+    gestion) : MeOS efface mopCompetition à chaque MOPComplete — les valeurs
+    doivent survivre (PRESERVED_COMPETITION_FIELDS), sans jamais effacer une
+    valeur explicite envoyée par l'import."""
 
     def _run(self, root, get_returns=None, calls=None):
         """Exécute process_mop_xml avec clear + champs préservés mockés."""
@@ -844,25 +913,28 @@ class TestPreservedFieldsHelpers:
         return cur
 
     @patch('results.mop_receiver.connection')
-    def test_get_lit_les_deux_valeurs(self, mock_conn):
+    def test_get_lit_organizer_livelox_logo(self, mock_conn):
         from results.mop_receiver import _get_preserved_competition_fields
         cur = self._conn(
-            mock_conn, ('https://livelox.example/42', 'logo-abc123def456.png'),
+            mock_conn,
+            ('Echo 73', 'https://livelox.example/42', 'logo-abc123def456.png'),
         )
 
         assert _get_preserved_competition_fields(3) == {
+            'organizer': 'Echo 73',
             'livelox': 'https://livelox.example/42',
             'logo': 'logo-abc123def456.png',
         }
         sql = cur.execute.call_args[0][0]
-        assert 'SELECT' in sql and 'livelox' in sql and 'logo' in sql
+        assert 'SELECT' in sql and 'organizer' in sql and 'livelox' in sql \
+            and 'logo' in sql
         assert cur.execute.call_args[0][1] == [3]
 
     @patch('results.mop_receiver.connection')
     def test_get_champs_partiellement_renseignes(self, mock_conn):
-        """logo vide → seul livelox est restauré (dict final filtré)."""
+        """logo/organizer vides → seul livelox est conservé (dict filtré)."""
         from results.mop_receiver import _get_preserved_competition_fields
-        self._conn(mock_conn, ('https://livelox.example/42', ''))
+        self._conn(mock_conn, ('', 'https://livelox.example/42', ''))
         assert _get_preserved_competition_fields(3) == {
             'livelox': 'https://livelox.example/42',
         }
@@ -876,8 +948,63 @@ class TestPreservedFieldsHelpers:
     @patch('results.mop_receiver.connection')
     def test_get_ligne_vide_renvoie_vide(self, mock_conn):
         from results.mop_receiver import _get_preserved_competition_fields
-        self._conn(mock_conn, ('', ''))
+        self._conn(mock_conn, ('', '', ''))
         assert _get_preserved_competition_fields(3) == {}
+
+    @patch('results.mop_receiver.connection')
+    def test_restore_reecrit_les_colonnes_vides(self, mock_conn):
+        """Import muet (colonnes vides) → toutes les valeurs préservées reviennent."""
+        from results.mop_receiver import _restore_preserved_competition_fields
+        cur = self._conn(mock_conn, ('', '', ''))
+        _restore_preserved_competition_fields(3, {
+            'organizer': 'Echo 73',
+            'livelox': 'https://livelox.example/42',
+            'logo': 'logo-abc123def456.png',
+        })
+        sql, params = cur.execute.call_args[0]
+        assert 'UPDATE' in sql and 'organizer' in sql and 'livelox' in sql \
+            and 'logo' in sql
+        assert params == ['Echo 73', 'https://livelox.example/42',
+                          'logo-abc123def456.png', 3]
+
+    @patch('results.mop_receiver.connection')
+    def test_restore_ne_remplace_pas_une_valeur_explicite(self, mock_conn):
+        """L'import fournit un organizer non vide → il gagne, on ne le
+        réécrit pas ; livelox/logo (absents du protocole) sont restaurés."""
+        from results.mop_receiver import _restore_preserved_competition_fields
+        cur = self._conn(mock_conn, ('OK Melin', '', ''))
+        _restore_preserved_competition_fields(3, {
+            'organizer': 'Echo 73',
+            'livelox': 'https://livelox.example/42',
+            'logo': 'logo-abc123def456.png',
+        })
+        sql, params = cur.execute.call_args[0]
+        assert 'UPDATE' in sql and 'organizer' not in sql
+        assert 'livelox' in sql and 'logo' in sql
+        assert params == ['https://livelox.example/42',
+                          'logo-abc123def456.png', 3]
+
+    @patch('results.mop_receiver.connection')
+    def test_restore_sans_ligne_ne_touche_rien(self, mock_conn):
+        from results.mop_receiver import _restore_preserved_competition_fields
+        cur = self._conn(mock_conn, None)
+        _restore_preserved_competition_fields(3, {'livelox': 'x'})
+        assert cur.execute.call_count == 1     # le SELECT seulement
+
+    @patch('results.mop_receiver.connection')
+    def test_restore_toutes_colonnes_deja_pleines_ne_touche_rien(self, mock_conn):
+        from results.mop_receiver import _restore_preserved_competition_fields
+        cur = self._conn(mock_conn, ('A', 'B', 'C'))
+        _restore_preserved_competition_fields(3, {
+            'organizer': 'X', 'livelox': 'Y', 'logo': 'Z',
+        })
+        assert cur.execute.call_count == 1     # le SELECT seulement
+
+    @patch('results.mop_receiver.connection')
+    def test_restore_sans_champs_ninterroge_pas_la_base(self, mock_conn):
+        from results.mop_receiver import _restore_preserved_competition_fields
+        _restore_preserved_competition_fields(3, {})
+        mock_conn.cursor.assert_not_called()
 
     @patch('results.mop_receiver.connection')
     def test_get_erreur_db_propage(self, mock_conn):
@@ -890,7 +1017,7 @@ class TestPreservedFieldsHelpers:
     @patch('results.mop_receiver.connection')
     def test_restore_execute_update(self, mock_conn):
         from results.mop_receiver import _restore_preserved_competition_fields
-        cur = self._conn(mock_conn)
+        cur = self._conn(mock_conn, ('',))     # livelox vide après l'import
 
         _restore_preserved_competition_fields(3, {'livelox': 'https://x'})
 
@@ -1121,7 +1248,8 @@ class TestProcessMopXmlFrozen:
         from django.db import DataError
         mock_tx.atomic.return_value.__enter__ = lambda s: s
         mock_tx.atomic.return_value.__exit__  = MagicMock(return_value=False)
-        xml = b'<MOPDiff><competition date="pas-une-date">X</competition></MOPDiff>'
+        xml = (b'<MOPDiff><competition date="pas-une-date" '
+               b'organizer="OK">X</competition></MOPDiff>')
         with patch('results.mop_receiver._competition_is_frozen', return_value=False), \
              patch('results.mop_receiver._upsert',
                    side_effect=DataError('Incorrect date value')):
@@ -1212,7 +1340,9 @@ class TestProcessCompetitionZerotime:
         """<competition zerotime="09:00:00"> doit stocker zerotime."""
         from results.mop_receiver import process_competition
 
-        el = elem('competition', {'date': '2024-01-01', 'zerotime': '09:00:00'}, text='Test')
+        el = elem('competition',
+                  {'date': '2024-01-01', 'organizer': 'OK',
+                   'zerotime': '09:00:00'}, text='Test')
         process_competition(1, el)
 
         fields = mock_upsert.call_args[0][3]
@@ -1223,7 +1353,8 @@ class TestProcessCompetitionZerotime:
         """MOPDiff partiel sans zerotime ne doit pas effacer la valeur existante."""
         from results.mop_receiver import process_competition
 
-        el = elem('competition', {'date': '2024-01-01'}, text='Test')
+        el = elem('competition',
+                  {'date': '2024-01-01', 'organizer': 'OK'}, text='Test')
         process_competition(1, el)
 
         fields = mock_upsert.call_args[0][3]
@@ -1293,7 +1424,9 @@ class TestNameAttribute:
         """<competition name="Test"> doit utiliser l'attribut name."""
         from results.mop_receiver import process_competition
 
-        el = elem('competition', {'date': '2024-01-01', 'name': 'Test Competition'}, text='Old Name')
+        el = elem('competition',
+                  {'date': '2024-01-01', 'organizer': 'OK',
+                   'name': 'Test Competition'}, text='Old Name')
         process_competition(1, el)
 
         fields = mock_upsert.call_args[0][3]
