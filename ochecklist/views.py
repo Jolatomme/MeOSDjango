@@ -31,6 +31,26 @@ VALID_START_STATUSES = {'Started OK', 'DNS', 'Late start'}
 CHANGELOG_KEYS = ('TickedOff', 'DNS', 'LateStart', 'NewCard', 'Comment', 'NewRunner')
 
 
+def _was_seen_started(runner):
+    """Le coureur a été confirmé présent au départ : pointé « Started OK »
+    (``ChangeLog.TickedOff``) ou enregistré « Late start ».
+
+    Plusieurs téléphones O'checklist peuvent pointer la même course en
+    parallèle : chaque téléphone envoie la liste complète et y passe
+    automatiquement un coureur non pointé en DNS quand il sort de sa fenêtre
+    de départ. Une fois un coureur confirmé présent par l'un des téléphones,
+    le DNS tardif d'un téléphone qui ne l'a pas vu ne doit donc pas l'écraser
+    — absent peut devenir présent, jamais l'inverse.
+    """
+    if runner.start_status == 'Late start':
+        return True
+    try:
+        changelog = runner.changelog
+    except OchecklistChangeLog.DoesNotExist:
+        return False
+    return changelog.ticked_off is not None or changelog.late_start is not None
+
+
 def _config_for_token(token):
     """Configuration de course associée au jeton O'checklist, ou 404."""
     return get_object_or_404(CompetitionConfig, ochecklist_token=token)
@@ -336,6 +356,18 @@ def ochecklist_update(request, code):
                 existing = report.runners.filter(name=name).first()
 
             if existing:
+                # Coureur déjà confirmé présent (pointage ou Late start) :
+                # un DNS reçu d'un autre téléphone qui ne l'a pas vu ne doit
+                # pas le faire redescendre absent. Un DNS non pointé reste
+                # applicable, et absent peut toujours devenir présent.
+                incoming_status = (
+                    to_str(runner_section['StartStatus'])
+                    if 'StartStatus' in runner_section else None
+                )
+                block_dns = (
+                    incoming_status == 'DNS' and _was_seen_started(existing)
+                )
+
                 # Only update fields that are present in the incoming YAML
                 if 'Id' in runner_section:
                     existing.runner_id = to_str(runner_section['Id'])
@@ -353,7 +385,7 @@ def ochecklist_update(request, code):
                     existing.start_type = to_str(runner_section['StartType'])
                 if 'ClassName' in runner_section:
                     existing.class_name = to_str(runner_section['ClassName'])
-                if 'StartStatus' in runner_section:
+                if 'StartStatus' in runner_section and not block_dns:
                     existing.start_status = to_str(runner_section['StartStatus'])
                 if 'NewCard' in runner_section:
                     existing.new_card = to_str(runner_section['NewCard'])
@@ -365,8 +397,13 @@ def ochecklist_update(request, code):
                 if any(changelog_data.get(key) for key in CHANGELOG_KEYS):
                     changelog, _ = OchecklistChangeLog.objects.get_or_create(runner=runner)
                     if 'TickedOff' in changelog_data:
-                        changelog.ticked_off = to_datetime(changelog_data['TickedOff'])
-                    if 'DNS' in changelog_data:
+                        new_tick = to_datetime(changelog_data['TickedOff'])
+                        # Un pointage acquis n'est jamais effacé : un autre
+                        # téléphone peut envoyer TickedOff: null pour un
+                        # coureur qu'il n'a pas pointé.
+                        if new_tick is not None or changelog.ticked_off is None:
+                            changelog.ticked_off = new_tick
+                    if 'DNS' in changelog_data and not block_dns:
                         changelog.dns = to_datetime(changelog_data['DNS'])
                     if 'LateStart' in changelog_data:
                         changelog.late_start = to_datetime(changelog_data['LateStart'])

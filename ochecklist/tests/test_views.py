@@ -16,6 +16,7 @@ import datetime
 import gzip
 import hashlib
 import json
+from types import SimpleNamespace
 from unittest.mock import patch, MagicMock
 
 import pytest
@@ -24,8 +25,9 @@ from django.test import RequestFactory
 from django.http import Http404, HttpResponse
 
 from ochecklist import views as ochecklist_views
-from ochecklist.models import OchecklistReport
+from ochecklist.models import OchecklistReport, OchecklistChangeLog
 from ochecklist.views import (
+    _was_seen_started,
     build_report_version,
     ochecklist_update,
     race_home,
@@ -821,6 +823,9 @@ class TestOchecklistUpdateReportLifecycle:
         report_mock.creator = 'old'
         report_mock.created = None
         runner_mock = MagicMock()
+        # Coureur jamais pointé : le DNS reçu doit s'appliquer.
+        runner_mock.changelog.ticked_off = None
+        runner_mock.changelog.late_start = None
         report_mock.runners.filter.return_value.first.return_value = runner_mock
         m = self._setup_mocks(existing_report=report_mock)
         try:
@@ -857,6 +862,9 @@ class TestOchecklistUpdateReportLifecycle:
         report_mock.creator = 'old'
         report_mock.created = None
         runner_mock = MagicMock()
+        # Coureur jamais pointé : le DNS reçu doit s'appliquer.
+        runner_mock.changelog.ticked_off = None
+        runner_mock.changelog.late_start = None
         report_mock.runners.filter.return_value.first.return_value = runner_mock
         m = self._setup_mocks(existing_report=report_mock)
         try:
@@ -891,6 +899,9 @@ class TestOchecklistUpdateReportLifecycle:
         report_mock.creator = 'old'
         report_mock.created = None
         runner_mock = MagicMock()
+        # Coureur jamais pointé : le DNS reçu doit s'appliquer.
+        runner_mock.changelog.ticked_off = None
+        runner_mock.changelog.late_start = None
         report_mock.runners.filter.return_value.first.return_value = runner_mock
         m = self._setup_mocks(existing_report=report_mock)
         try:
@@ -1390,6 +1401,221 @@ class TestOchecklistUpdateChangeLog:
             m['tx'].atomic.assert_called_once()
         finally:
             self._teardown()
+
+
+# ─── Tests ochecklist_update : pointage « présent » adhésif ────────────────────
+
+class TestPointagePresentAdhesif:
+    """Plusieurs téléphones pointent en parallèle : une fois un coureur
+    confirmé présent (TickedOff ou Late start), un DNS venu d'un autre
+    téléphone qui ne l'a pas vu ne doit plus l'écraser. Un coureur jamais
+    pointé peut en revanche toujours recevoir un DNS, puis repartir."""
+
+    TICK = datetime.datetime(2024, 10, 12, 12, 30, 0,
+                              tzinfo=datetime.timezone(datetime.timedelta(hours=2)))
+    DNS_TS = datetime.datetime(2024, 10, 12, 12, 34, 56,
+                               tzinfo=datetime.timezone(datetime.timedelta(hours=2)))
+
+    def _setup(self, runner_mock, changelog_mock=None):
+        m = {
+            'Report': patch('ochecklist.views.OchecklistReport').start(),
+            'Runner': patch('ochecklist.views.OchecklistRunner').start(),
+            'ChangeLog': patch('ochecklist.views.OchecklistChangeLog').start(),
+            'tx': patch('ochecklist.views.transaction').start(),
+        }
+        m['tx'].atomic.return_value.__enter__ = lambda s: s
+        m['tx'].atomic.return_value.__exit__  = MagicMock(return_value=False)
+        report_mock = MagicMock()
+        report_mock.version = 'old'
+        report_mock.creator = 'old'
+        report_mock.created = None
+        report_mock.runners.filter.return_value.first.return_value = runner_mock
+        m['Report'].objects.filter.return_value.order_by.return_value.first.return_value = report_mock
+        if changelog_mock is not None:
+            m['ChangeLog'].objects.get_or_create.return_value = (changelog_mock, False)
+        return m
+
+    def _teardown(self):
+        patch.stopall()
+
+    def _post(self, factory, runners):
+        body = make_yaml(event='Same Event', runners=runners)
+        request = factory.post(f'/o/{CODE}', data=body,
+                               content_type='application/yaml')
+        return ochecklist_update(request, TOKEN)
+
+    def test_dns_ne_remplace_pas_un_pointage(self, factory):
+        """Coureur pointé Started OK (TickedOff) : un DNS reçu reste ignoré,
+        statut et horodatage DNS compris."""
+        runner_mock = MagicMock()
+        runner_mock.start_status = 'Started OK'
+        runner_mock.changelog.ticked_off = self.TICK
+        runner_mock.changelog.late_start = None
+        changelog_mock = MagicMock()
+        changelog_mock.ticked_off = self.TICK
+        changelog_mock.dns = None
+        m = self._setup(runner_mock, changelog_mock)
+        try:
+            response = self._post(factory, [make_runner(
+                name='Alice', status='DNS',
+                changelog={'DNS': '2024-10-12T12:34:56+02:00'},
+            )])
+            assert response.status_code == 200
+            assert runner_mock.start_status == 'Started OK'
+            assert changelog_mock.dns is None
+            runner_mock.save.assert_called_once()
+            changelog_mock.save.assert_called_once()
+        finally:
+            self._teardown()
+
+    def test_dns_ne_remplace_pas_un_late_start(self, factory):
+        """Un Late start est un départ constaté : le DNS reçu est ignoré."""
+        runner_mock = MagicMock()
+        runner_mock.start_status = 'Late start'
+        changelog_mock = MagicMock()
+        changelog_mock.dns = None
+        m = self._setup(runner_mock, changelog_mock)
+        try:
+            response = self._post(factory, [make_runner(
+                name='Alice', status='DNS',
+                changelog={'DNS': '2024-10-12T12:34:56+02:00'},
+            )])
+            assert response.status_code == 200
+            assert runner_mock.start_status == 'Late start'
+            assert changelog_mock.dns is None
+        finally:
+            self._teardown()
+
+    def test_dns_sapplique_a_un_coureur_jamais_pointe(self, factory):
+        """Started OK sans pointage (valeur par défaut de l'application) :
+        le DNS automatique d'un téléphone s'applique normalement."""
+        runner_mock = MagicMock()
+        runner_mock.start_status = 'Started OK'
+        runner_mock.changelog.ticked_off = None
+        runner_mock.changelog.late_start = None
+        changelog_mock = MagicMock()
+        changelog_mock.dns = None
+        m = self._setup(runner_mock, changelog_mock)
+        try:
+            response = self._post(factory, [make_runner(
+                name='Alice', status='DNS',
+                changelog={'DNS': '2024-10-12T12:34:56+02:00'},
+            )])
+            assert response.status_code == 200
+            assert runner_mock.start_status == 'DNS'
+            assert changelog_mock.dns == self.DNS_TS
+        finally:
+            self._teardown()
+
+    def test_absent_peut_devenir_present(self, factory):
+        """Un coureur DNS repasse Started OK dès qu'un téléphone le pointe."""
+        runner_mock = MagicMock()
+        runner_mock.start_status = 'DNS'
+        runner_mock.changelog.ticked_off = None
+        runner_mock.changelog.late_start = None
+        changelog_mock = MagicMock()
+        changelog_mock.ticked_off = None
+        m = self._setup(runner_mock, changelog_mock)
+        try:
+            response = self._post(factory, [make_runner(
+                name='Alice', status='Started OK',
+                changelog={'TickedOff': '2024-10-12T12:30:00+02:00'},
+            )])
+            assert response.status_code == 200
+            assert runner_mock.start_status == 'Started OK'
+            assert changelog_mock.ticked_off == self.TICK
+        finally:
+            self._teardown()
+
+    def test_ticked_off_null_nefface_pas_le_pointage(self, factory):
+        """Un rapport d'un téléphone qui n'a pas pointé le coureur
+        (TickedOff: null) ne doit pas effacer le pointage acquis."""
+        runner_mock = MagicMock()
+        runner_mock.start_status = 'Started OK'
+        runner_mock.changelog.ticked_off = self.TICK
+        changelog_mock = MagicMock()
+        changelog_mock.ticked_off = self.TICK
+        m = self._setup(runner_mock, changelog_mock)
+        try:
+            response = self._post(factory, [make_runner(
+                name='Alice', status='Started OK',
+                changelog={'TickedOff': None,
+                           'Comment': '2024-10-12T12:40:08+02:00'},
+            )])
+            assert response.status_code == 200
+            assert changelog_mock.ticked_off == self.TICK
+        finally:
+            self._teardown()
+
+    def test_late_start_dun_autre_telephone_remplace_le_pointage(self, factory):
+        """Présent vers présent : un Late start reçu s'applique normalement."""
+        runner_mock = MagicMock()
+        runner_mock.start_status = 'Started OK'
+        runner_mock.changelog.ticked_off = self.TICK
+        changelog_mock = MagicMock()
+        changelog_mock.ticked_off = self.TICK
+        m = self._setup(runner_mock, changelog_mock)
+        try:
+            response = self._post(factory, [make_runner(
+                name='Alice', status='Late start',
+                changelog={'LateStart': '2024-10-12T12:37:02+02:00'},
+            )])
+            assert response.status_code == 200
+            assert runner_mock.start_status == 'Late start'
+        finally:
+            self._teardown()
+
+
+class TestWasSeenStarted:
+    """Le helper _was_seen_started, sans base de données."""
+
+    TICK = datetime.datetime(2024, 10, 12, 12, 30, 0,
+                             tzinfo=datetime.timezone(datetime.timedelta(hours=2)))
+
+    @staticmethod
+    def _changelog(ticked_off=None, late_start=None):
+        return SimpleNamespace(ticked_off=ticked_off, late_start=late_start)
+
+    def test_late_start_est_present(self):
+        assert _was_seen_started(SimpleNamespace(
+            start_status='Late start',
+            changelog=self._changelog(),
+        )) is True
+
+    def test_pointage_ticked_off_est_present(self):
+        assert _was_seen_started(SimpleNamespace(
+            start_status='Started OK',
+            changelog=self._changelog(ticked_off=self.TICK),
+        )) is True
+
+    def test_historique_late_start_est_present(self):
+        """Statut retombé Started OK mais LateStart déjà horodaté :
+        le coureur a été vu, il reste présent."""
+        assert _was_seen_started(SimpleNamespace(
+            start_status='Started OK',
+            changelog=self._changelog(late_start=self.TICK),
+        )) is True
+
+    def test_jamais_pointe_nest_pas_present(self):
+        assert _was_seen_started(SimpleNamespace(
+            start_status='Started OK',
+            changelog=self._changelog(),
+        )) is False
+
+    def test_dns_nest_pas_present(self):
+        assert _was_seen_started(SimpleNamespace(
+            start_status='DNS',
+            changelog=self._changelog(),
+        )) is False
+
+    def test_sans_changelog_nest_pas_present(self):
+        class _Runner:
+            start_status = 'Started OK'
+
+            @property
+            def changelog(self):
+                raise OchecklistChangeLog.DoesNotExist
+        assert _was_seen_started(_Runner()) is False
 
 
 # ─── Tests ochecklist_update : GET non autorisé ────────────────────────────────

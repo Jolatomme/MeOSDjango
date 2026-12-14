@@ -57,6 +57,7 @@ python manage.py compilemessages                  # *.mo ignored by git — requ
   - Les rapports orphelins (`cid=NULL`, antérieurs à la migration `0003`) restent visibles uniquement dans l’admin Django.
   - Accepts the app's full and incremental reports: `Runner.StartType` (`Fixed`/`Free`), `ChangeLog.TickedOff`, `DNS`, `LateStart`, `NewCard`, `Comment`, `NewRunner`
   - Upserts runners by IOF id, then bib, then name; a partial report never deletes absent runners
+  - **Pointage « présent » adhésif (téléphones en parallèle)** : tous les téléphones d'une course envoient la liste complète et passent automatiquement un coureur non pointé en DNS quand il sort de leur fenêtre de départ ; l'ordre de réception ne doit donc pas décider du statut. Un coureur confirmé présent — pointé `ChangeLog.TickedOff` ou `Late start` (présent = a été vu parti) — ne redescend jamais `DNS` : le statut et l'horodatage `DNS` du rapport sont ignorés, et un `TickedOff: null` venu d'un téléphone qui n'a pas pointé n'efface pas le pointage acquis. Un coureur jamais pointé (y compris `Started OK` par défaut) peut toujours recevoir un `DNS`, et un coureur absent peut toujours redevenir présent. Le relais MIP suit automatiquement : il lit l'état fusionné du rapport.
   - Supports `Content-Encoding: gzip` decompression
   - Verifies `Content-Digest` header (SHA-256/512, MD5)
   - Optional auth via custom header (`OCHECKLIST_HEADER_KEY` / `OCHECKLIST_HEADER_VALUE`)
