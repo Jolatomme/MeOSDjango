@@ -3,6 +3,8 @@
 {% load static %}
 {% block title %}{% translate "Graphe des postes" %} — {{ cls.name }} — {{ SITE_NAME }}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'results/css/analysis.css' %}">{% endblock %}
+{# Graphe en pleine largeur de l'écran (le JS adapte la disposition à la largeur réelle) #}
+{% block main_container_class %}container-fluid px-2 px-md-3{% endblock %}
 
 {% block page_header %}
 <div class="co-page-header">
@@ -54,13 +56,25 @@
 
 <div class="co-card mb-3">
   <div class="p-3 small text-muted">
-    {% translate "Arcs = déroulés réellement parcourus par au moins un coureur (un tronçon parcouru dans les deux sens forme deux arcs). L'épaisseur d'un arc est proportionnelle au nombre de coureurs l'ayant parcouru ; le libellé indique le meilleur temps et le temps médian. Cliquez sur un arc pour ouvrir la heatmap des temps perdus sur ce tronçon." %}
+    {% translate "Arcs = déroulés réellement parcourus par au moins un coureur (un tronçon parcouru dans les deux sens forme deux arcs), tous de même épaisseur. Survolez un arc pour voir le nombre de coureurs l'ayant parcouru, le meilleur temps et le temps médian. Cliquez sur un arc pour ouvrir la heatmap des temps perdus sur ce tronçon." %}
+    {% translate "Sélectionnez un coureur pour retracer son cheminement sur le graphe." %}
   </div>
 </div>
 
-<div class="co-card mb-4">
-  <div class="co-card-header">
-    <i class="bi bi-diagram-2 me-2"></i>{% translate "Graphe des postes" %}
+<div class="co-card mb-4 score-graph-card">
+  <div class="co-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <span><i class="bi bi-diagram-2 me-2"></i>{% translate "Graphe des postes" %}</span>
+    {% if runners_data %}
+    <label class="d-flex align-items-center gap-2 mb-0 small" for="scoreGraphRunner">
+      <i class="bi bi-signpost-split opacity-75"></i>{% translate "Coureur" %}
+      <select id="scoreGraphRunner" class="form-select form-select-sm score-graph-runner-select">
+        <option value="">{% translate "Aucun" %}</option>
+        {% for r in runners_data %}
+        <option value="{{ r.id }}">{{ r.name }}{% if r.org %} ({{ r.org }}){% endif %} — {{ r.score }} {% translate "pts" %}{% if r.rt_fmt %} — {{ r.rt_fmt }}{% endif %}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% endif %}
   </div>
   <div class="p-3">
     <div id="scoreGraph" class="score-graph" role="img"
@@ -69,6 +83,7 @@
 </div>
 
 {{ graph_data|json_script:"scoreGraphData" }}
+{{ runners_data|json_script:"scoreGraphRunners" }}
 
 {% endif %}
 {% endblock %}
@@ -78,15 +93,19 @@
 <script>
   document.addEventListener('DOMContentLoaded', function () {
     var data = COUtils.readJSONScript('scoreGraphData');
+    var runners = COUtils.readJSONScript('scoreGraphRunners');
     if (data && window.ScoreGraph) {
       ScoreGraph.init({
         containerId: 'scoreGraph',
         data: data,
+        runners: runners || [],
+        runnerSelectId: 'scoreGraphRunner',
         heatmapUrl: "{{ heatmap_url }}",
         strings: {
           runners: "{% translate 'coureurs' %}",
           best: "{% translate 'Meilleur temps' %}",
           median: "{% translate 'Médian' %}",
+          runnerPath: "{% translate 'Chemin du coureur' %}",
         }
       });
     }

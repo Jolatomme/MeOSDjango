@@ -1769,3 +1769,26 @@ class TestCompetitionVisible:
         MockCfg.objects.filter.side_effect = Exception('db down')
         from results.services import competition_visible
         assert competition_visible(42) is False
+
+
+# ─── _num_or_none ──────────────────────────────────────────────────────────────
+
+class TestNumOrNone:
+    """_num_or_none : vrai nombre → valeur, bool/mock/None → None."""
+
+    def test_entier_et_float_retournes(self):
+        from results.services import _num_or_none
+        assert _num_or_none(3) == 3
+        assert _num_or_none(2.5) == 2.5
+        assert _num_or_none(0) == 0
+
+    def test_bool_est_exclu(self):
+        from results.services import _num_or_none
+        assert _num_or_none(True) is None
+        assert _num_or_none(False) is None
+
+    def test_none_et_non_numerique_retourne_none(self):
+        from results.services import _num_or_none
+        assert _num_or_none(None) is None
+        assert _num_or_none('12') is None
+        assert _num_or_none(MagicMock()) is None

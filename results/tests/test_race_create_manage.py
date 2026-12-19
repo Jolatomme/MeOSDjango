@@ -1224,3 +1224,36 @@ class TestManageHelpers:
         assert report is None
         assert imported is False
         mock_inspect.assert_not_called()
+
+
+class TestManageContextSansApiKey:
+    def test_mip_url_sans_cle_api(self):
+        """Sans clé API, l'URL MIP retombe sur /mip/ (auth par en-têtes)."""
+        from results.race_views import _manage_context
+        context = _manage_context(
+            rf().get('/'), _config(api_key=''), MagicMock(),
+        )
+        assert context['mip_url'].endswith('/mip/')
+        assert 'k' * 43 not in context['mip_url']
+
+
+class TestToggleDnsRobustesse:
+    @patch('meosmip.relay.on_relay_dns_toggled', side_effect=Exception('relay down'))
+    @patch('results.race_views.mip_services.set_relay_dns')
+    @patch('results.race_views.CompetitionConfig')
+    def test_echec_synchro_relais_ne_casse_pas_la_page(self, MockConfig, mock_set, _mock_toggled):
+        """Si la synchro du relais DNS échoue, la bascule est quand même
+        enregistrée et la page redirige normalement."""
+        config = _config()
+        MockConfig.objects.filter.return_value.first.return_value = config
+
+        from results.race_views import RaceManageView
+        request = rf().post(
+            '/gestion-course/jeton-prive-abc/',
+            {'action': 'toggle_dns', 'relay_dns': '1'},
+        )
+        response = RaceManageView.as_view()(request, token='jeton-prive-abc')
+
+        assert response.status_code == 302
+        assert response['Location'].endswith('?ok=dns')
+        mock_set.assert_called_once_with(9, True)

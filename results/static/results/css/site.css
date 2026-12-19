@@ -71,6 +71,7 @@
   --co-success:    #1a6b3c;
   --co-accent:     #b3121d;  /* accent « départ » (page horaire, erreurs) */
   --co-accent-2:   #d51f2f;
+  --co-map-purple: #92278f;  /* violet des postes tel que dessiné sur une carte de CO (ISOM) */
   --font-display:  'Barlow Condensed', sans-serif;
   --font-body:     'Barlow', sans-serif;
 
@@ -126,6 +127,7 @@ html[data-theme="dark"] {
   --co-success:    #5cc98a;
   --co-accent:     #ff6b74;
   --co-accent-2:   #ff8a90;
+  --co-map-purple: #c77ddb;  /* violet « carte de CO » éclairci pour le fond sombre */
 
   --co-bg:         #141a14;
   --co-surface:    #192118;

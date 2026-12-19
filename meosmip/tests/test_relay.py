@@ -55,6 +55,13 @@ class TestMatchCompetitor:
         runner = _runner(runner_id='SWE123', name='Bob', bib='7')
         assert relay._match_competitor(runner, [competitor]) is competitor
 
+    def test_id_iof_ambigu_retourne_none(self):
+        """Deux concurrents avec le même id dans la liste → ambiguïté → None."""
+        competitors = [_competitor(id=5, name='Alice'),
+                       _competitor(id=5, name='Alice')]
+        runner = _runner(runner_id='5', name='Alice')
+        assert relay._match_competitor(runner, competitors) is None
+
     def test_dossard_ambigu_retourne_none(self):
         competitors = [_competitor(id=1, bib='7'), _competitor(id=2, bib='007')]
         runner = _runner(bib='7')
@@ -350,6 +357,26 @@ class TestRelayUpdates:
             MockReport.objects.filter.return_value.first.return_value = report
             MockComp.objects.filter.return_value = []
             assert relay.relay_updates(7, 42) == 0
+
+    def test_coureur_sans_correspondant_meos_ignore(self):
+        """Un coureur O'checklist sans concurrent MeOS est ignoré (continue)."""
+        runner = _runner(name='Inconnu', new_card='456')
+        report, competitors, config = self._setup(
+            runners=[runner], competitors=[_competitor()],
+        )
+        with patch('ochecklist.models.OchecklistReport') as MockReport, \
+             patch('meosmip.relay.Mopcompetitor') as MockComp, \
+             patch('meosmip.relay.get_race_config', return_value=config), \
+             patch.object(MipUpdate.objects, 'filter'), \
+             patch.object(relay, '_match_competitor', return_value=None), \
+             patch.object(relay, '_queue_card') as mock_card, \
+             patch.object(relay, 'transaction') as mock_tx:
+            MockReport.objects.filter.return_value.first.return_value = report
+            MockComp.objects.filter.return_value = competitors
+            mock_tx.atomic.return_value.__enter__ = lambda s: s
+            mock_tx.atomic.return_value.__exit__ = MagicMock(return_value=False)
+            assert relay.relay_updates(7, 42) == 0
+        mock_card.assert_not_called()
 
 
 # ─── on_relay_dns_toggled ─────────────────────────────────────────────────────

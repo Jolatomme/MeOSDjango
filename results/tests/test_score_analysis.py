@@ -21,8 +21,9 @@ from django.test import RequestFactory
 from results.models import STAT_OK, STAT_MP, STAT_DNF
 from results.score_analysis import (
     START_NODE, FINISH_NODE,
-    build_runner_legs, build_legs_by_runner, compute_leg_stats,
+    build_runner_legs, build_legs_by_runner, build_runner_paths, compute_leg_stats,
     order_leg_columns, compute_heatmap, build_graph_data, compute_efficiency,
+    compute_splits_chronological, mark_score_splits,
 )
 
 
@@ -167,6 +168,72 @@ class TestGraph:
         keys = {(e['from'], e['to']) for e in graph['edges']}
         assert (31, 32) in keys and (32, 31) in keys
 
+    def test_chemin_de_chaque_coureur(self):
+        legs_by_runner = build_legs_by_runner(RUNNERS, RADIO_MAP)
+        paths = build_runner_paths(legs_by_runner)
+        assert paths[1] == [START_NODE, 31, 32, FINISH_NODE]
+        assert paths[2] == [START_NODE, 31, 33, FINISH_NODE]
+        # abandon après un seul pointage : pas de tronçon vers l'arrivée
+        assert paths[3] == [START_NODE, 31]
+        # coureur sans aucun tronçon → chemin vide
+        assert build_runner_paths({9: []})[9] == []
+
+
+class TestSplitsChronological:
+    """Splits d'une course au score dans l'ordre réel des poinçonnements."""
+
+    CONTROLS_SEQ = [
+        {'ctrl_id': 31, 'ctrl_name': '31'},
+        {'ctrl_id': 32, 'ctrl_name': '32 (3p)'},
+        {'ctrl_id': 33, 'ctrl_name': '33 (5p)'},
+    ]
+
+    def test_ordre_chronologique_pas_de_leg_negatif(self):
+        # circuit 31→32→33 mais le coureur a pris 33 AVANT 32
+        radio_map = {1: {31: 1000, 33: 2000, 32: 3000}}
+        splits = compute_splits_chronological(1, self.CONTROLS_SEQ, radio_map)
+        assert [sp['ctrl_id'] for sp in splits] == [31, 33, 32]   # ordre réel
+        assert [sp['leg_raw'] for sp in splits] == [1000, 1000, 1000]  # jamais négatif
+        assert all(sp['neg_leg'] is False for sp in splits)
+        assert splits[1]['ctrl_name'] == '33 (5p)'
+        assert splits[0]['abs_time'] == '01:40'
+
+    def test_pointages_invalides_ignores(self):
+        radio_map = {1: {31: 1000, 32: 0, 33: -5}}
+        splits = compute_splits_chronological(1, self.CONTROLS_SEQ, radio_map)
+        assert [sp['ctrl_id'] for sp in splits] == [31]
+
+    def test_sans_pointage(self):
+        assert compute_splits_chronological(1, self.CONTROLS_SEQ, {}) == []
+
+    def test_mark_score_splits_par_poste(self):
+        # deux coureurs, ordres différents : meilleur temps et rangs par poste
+        radio_map = {
+            1: {31: 1000, 32: 2600},   # tronçon 31→32 : 1600
+            2: {31: 900, 32: 2500},    # tronçon 31→32 : 1600 (ex æquo)
+            3: {32: 1200, 31: 2400},   # a pris 32 avant 31 ! tronçon 32→31 : 1200
+        }
+        runners = [runner(1, rt=4000), runner(2, rt=3800), runner(3, rt=3000)]
+        for c in runners:
+            c.splits = compute_splits_chronological(c.id, self.CONTROLS_SEQ, radio_map)
+            c.splits.append({'ctrl_id': FINISH_NODE, 'ctrl_name': 'Arrivée',
+                             'leg_raw': c.rt - c.splits[-1]['abs_raw'],
+                             'abs_raw': c.rt, 'neg_leg': False,
+                             'is_best': False, 'leg_rank': None, 'abs_rank': None})
+        mark_score_splits(runners, runners)  # les 3 sont classés
+        by = {c.id: {sp['ctrl_id']: sp for sp in c.splits} for c in runners}
+        # poste 32 : C3 a poinçonné 32 en premier (départ→32 : 1200, meilleur
+        # tronçon vers le 32) ; C1/C2 sont venus de 31 (1600, ex æquo)
+        assert by[3][32]['leg_raw'] == 1200
+        assert by[3][32]['is_best'] is True and by[3][32]['leg_rank'] == 1
+        assert by[1][32]['leg_raw'] == 1600 and by[2][32]['leg_raw'] == 1600
+        assert by[1][32]['is_best'] is False
+        assert by[1][32]['leg_rank'] == 2 and by[2][32]['leg_rank'] == 2
+        # rang absolu au poste 31 : C2 (900) devant C1 (1000) devant C3 (2400)
+        assert by[2][31]['abs_rank'] == 1
+        assert by[1][31]['abs_rank'] == 2
+        assert by[3][31]['abs_rank'] == 3
+
 
 class TestEfficiency:
     def test_score_points_et_tri(self):
@@ -301,7 +368,10 @@ class TestScoreViews:
     @patch('results.views.is_score_race', return_value=True)
     @patch('results.views.get_radio_map', return_value=RADIO_MAP)
     @patch('results.views.get_class_controls',
-           return_value=([{'ctrl_id': 31, 'ctrl_name': '31'}], {31: '31'}))
+           return_value=([{'ctrl_id': 31, 'ctrl_name': '31'},
+                          {'ctrl_id': 32, 'ctrl_name': '222 (3p)'},
+                          {'ctrl_id': 33, 'ctrl_name': '33 (5p)'}],
+                         {31: '31', 32: '222 (3p)', 33: '33 (5p)'}))
     @patch('results.views.get_org_map', return_value={1: 'COLE'})
     @patch('results.views.render')
     @patch('results.views.get_object_or_404')
@@ -318,6 +388,16 @@ class TestScoreViews:
         assert ctx['no_data'] is False
         assert any(e['from'] == START_NODE for e in ctx['graph_data']['edges'])
         assert 'score-heatmap' in ctx['heatmap_url']
+        # données du sélecteur de coureur : chemin + score + temps
+        rd = {r['id']: r for r in ctx['runners_data']}
+        assert rd[1]['path'] == [START_NODE, 31, 32, FINISH_NODE]
+        assert rd[2]['path'] == [START_NODE, 31, 33, FINISH_NODE]
+        assert rd[1]['score'] == 3 and rd[2]['score'] == 5
+        assert rd[1]['org'] == 'COLE'
+        assert rd[1]['rt_fmt']
+        # trié par nom
+        assert [r['name'] for r in ctx['runners_data']] == sorted(
+            (r['name'] for r in ctx['runners_data']), key=str.lower)
 
         mock_get404.side_effect = [_competition(), _cls()]
         score_efficiency_analysis(_rf(), cid=1, class_id=10)
@@ -371,14 +451,23 @@ class TestScoreTemplatesRendering:
             edge['label'] = 'L'
             edge['best_fmt'] = '1:00'
             edge['median_fmt'] = '1:10'
+        runners_data = [
+            {'id': r.id, 'name': r.name, 'org': 'COLE', 'score': 3,
+             'rt_fmt': '6:40', 'path': build_runner_paths(legs_by_runner)[r.id]}
+            for r in RUNNERS
+        ]
         ctx = self._base_ctx()
         ctx.update(current_analysis='score_graph', graph_data=graph,
+                   runners_data=runners_data,
                    heatmap_url='/competition/1/class/H21/score-heatmap/',
                    n_nodes=len(graph['nodes']), n_edges=len(graph['edges']),
                    n_runners=3)
         html = render_to_string('results/score_graph.html', ctx)
         assert 'scoreGraphData' in html          # bloc json_script
+        assert 'scoreGraphRunners' in html       # chemins des coureurs (sélecteur)
         assert 'score-graph.js' in html
+        assert 'id="scoreGraphRunner"' in html   # sélecteur de coureur
+        assert 'container-fluid' in html         # graphe en pleine largeur
         assert '</script><script>' not in html   # json_script échappe correctement
 
     def test_efficiency_template(self):
@@ -390,6 +479,22 @@ class TestScoreTemplatesRendering:
         html = render_to_string('results/score_efficiency.html', ctx)
         assert 'Points / min' in html
         assert 'Coureur 2' in html
+
+
+class TestScoreGraphCss:
+    """La couleur des cercles de postes reprend le violet des cartes de CO."""
+
+    def test_cercle_poste_violet_carte(self):
+        from pathlib import Path
+        css_dir = Path(__file__).resolve().parent.parent / 'static' / 'results' / 'css'
+        analysis = (css_dir / 'analysis.css').read_text(encoding='utf-8')
+        site = (css_dir / 'site.css').read_text(encoding='utf-8')
+        # token violet « carte de CO » défini (clair + sombre)
+        assert '--co-map-purple' in site
+        assert 'html[data-theme="dark"]' in site
+        # les nœuds « control » utilisent ce violet (anneau + libellé)
+        assert '.score-graph-node-control .score-graph-node-circle' in analysis
+        assert 'var(--co-map-purple)' in analysis
 
 
 class TestAnalysisTabsScoreRace:
@@ -476,6 +581,16 @@ class TestIsScoreRacePerClass:
     def test_erreur_db_repli_config(self, MockCfg, _MockCls):
         MockCfg.objects.filter.return_value.first.return_value = _MM(score_race=True)
         assert is_score_race(1, 10) is True
+
+    @patch('results.services.CompetitionConfig')
+    def test_erreur_filtre_mopclass_repli_config(self, MockCfg):
+        """Si la requête mopClass lève vraiment, repli sur CompetitionConfig."""
+        with patch('results.services.Mopclass') as MockCls:
+            MockCls.objects.filter.side_effect = Exception('db down')
+            MockCfg.objects.filter.return_value.first.return_value = _MM(score_race=True)
+            assert is_score_race(1, 10) is True
+            MockCfg.objects.filter.return_value.first.return_value = _MM(score_race=False)
+            assert is_score_race(1, 10) is False
 
 
 class TestEntryScore:
@@ -626,3 +741,254 @@ class TestLiveEtApiScoreRace:
             assert data['score_race'] is True
             assert data['runners'][0]['score'] == 68
             assert data['runners'][0]['penalty'] == 0
+
+
+# ── Partie 3 : branches des vues d'analyse score + helpers ────────────────────
+
+class TestLossCssClass:
+    """Paliers de couleur de la heatmap (vert → rouge)."""
+
+    def test_paliers(self):
+        from results.views import _loss_css_class
+        assert _loss_css_class(-5) == 'hm-best'
+        assert _loss_css_class(0) == 'hm-best'
+        assert _loss_css_class(100) == 'hm-0'
+        assert _loss_css_class(101) == 'hm-1'
+        assert _loss_css_class(300) == 'hm-1'
+        assert _loss_css_class(301) == 'hm-2'
+        assert _loss_css_class(600) == 'hm-2'
+        assert _loss_css_class(601) == 'hm-3'
+
+
+class TestMarkScoreSplitsSansCtrlId:
+    def test_cellule_sans_ctrl_id_ignoree(self):
+        """Une cellule sans ctrl_id (ou poste non vu par les classés) est
+        ignorée sans erreur."""
+        c = runner(1, rt=4000)
+        c.splits = [{'ctrl_name': '31', 'leg_raw': 1000, 'abs_raw': 1000,
+                     'neg_leg': False, 'is_best': False,
+                     'leg_rank': None, 'abs_rank': None}]   # pas de ctrl_id
+        mark_score_splits([c], [c])
+        assert c.splits[0]['is_best'] is False
+        assert c.splits[0]['leg_rank'] is None
+        assert c.splits[0]['abs_rank'] is None
+
+
+class TestScoreViewRedirects:
+    """Redirections des vues d'analyse score (hors score, relais, CSV)."""
+
+    @patch('results.views._is_relay', return_value=True)
+    @patch('results.views.is_score_race', return_value=True)
+    @patch('results.views.get_object_or_404')
+    @patch('results.views.Mopcompetitor')
+    def test_heatmap_relais_redirect(self, MockComp, mock_get404, *_):
+        _patch_common(mock_get404, None)
+        MockComp.objects.filter.return_value = []
+        from results.views import score_heatmap_analysis
+        resp = score_heatmap_analysis(_rf(), cid=1, class_id=10)
+        assert resp.status_code == 302
+        assert 'relay' in resp['Location']
+
+    @patch('results.views.is_score_race', return_value=False)
+    @patch('results.views.get_object_or_404')
+    @patch('results.views.Mopcompetitor')
+    def test_graph_hors_score_redirect_resultats(self, MockComp, mock_get404, *_):
+        _patch_common(mock_get404, None)
+        MockComp.objects.filter.return_value = []
+        from results.views import score_graph_analysis
+        resp = score_graph_analysis(_rf(), cid=1, class_id=10)
+        assert resp.status_code == 302
+        assert resp['Location'] == '/competition/1/class/10/'
+
+    @patch('results.views._is_relay', return_value=True)
+    @patch('results.views.is_score_race', return_value=True)
+    @patch('results.views.get_object_or_404')
+    @patch('results.views.Mopcompetitor')
+    def test_graph_relais_redirect(self, MockComp, mock_get404, *_):
+        _patch_common(mock_get404, None)
+        MockComp.objects.filter.return_value = []
+        from results.views import score_graph_analysis
+        resp = score_graph_analysis(_rf(), cid=1, class_id=10)
+        assert resp.status_code == 302
+        assert 'relay' in resp['Location']
+
+    @patch('results.views.is_score_race', return_value=False)
+    @patch('results.views.get_object_or_404')
+    @patch('results.views.Mopcompetitor')
+    def test_efficacite_hors_score_redirect(self, MockComp, mock_get404, *_):
+        _patch_common(mock_get404, None)
+        MockComp.objects.filter.return_value = []
+        from results.views import score_efficiency_analysis
+        resp = score_efficiency_analysis(_rf(), cid=1, class_id=10)
+        assert resp.status_code == 302
+        assert resp['Location'] == '/competition/1/class/10/'
+
+    @patch('results.views._is_relay', return_value=True)
+    @patch('results.views.is_score_race', return_value=True)
+    @patch('results.views.get_object_or_404')
+    @patch('results.views.Mopcompetitor')
+    def test_efficacite_relais_redirect(self, MockComp, mock_get404, *_):
+        _patch_common(mock_get404, None)
+        MockComp.objects.filter.return_value = []
+        from results.views import score_efficiency_analysis
+        resp = score_efficiency_analysis(_rf(), cid=1, class_id=10)
+        assert resp.status_code == 302
+        assert 'relay' in resp['Location']
+
+    @patch('results.views.is_score_race', return_value=True)
+    @patch('results.views.get_object_or_404')
+    @patch('results.views.Mopcompetitor')
+    def test_recapitulatif_csv_score_redirect_heatmap(self, MockComp, mock_get404, *_):
+        _patch_common(mock_get404, None)
+        MockComp.objects.filter.return_value = []
+        from results.views import recapitulatif_csv
+        resp = recapitulatif_csv(_rf(), cid=1, class_id=10)
+        assert resp.status_code == 302
+        assert 'score-heatmap' in resp['Location']
+
+
+class TestScoreViewCourseMode:
+    """Mode circuit (course) des vues d'analyse score."""
+
+    def _course(self):
+        return {
+            'hash': 'abc12345', 'class_ids': [10], 'classes': [],
+            'display_name': 'H21',
+            'control_name_map': {31: '31', 32: '222 (3p)', 33: '33 (5p)'},
+            'controls_seq': [{'ctrl_id': 31, 'ctrl_name': '31'},
+                             {'ctrl_id': 32, 'ctrl_name': '222 (3p)'},
+                             {'ctrl_id': 33, 'ctrl_name': '33 (5p)'}],
+        }
+
+    @patch('results.views._is_relay', return_value=False)
+    @patch('results.views.is_score_race', return_value=True)
+    @patch('results.views.get_radio_map', return_value=RADIO_MAP)
+    @patch('results.views.get_org_map', return_value={1: 'COLE'})
+    @patch('results.views._load_class_context')
+    @patch('results.views.render')
+    def test_graph_mode_circuit(self, mock_render, mock_load, *_):
+        course = self._course()
+        cls = SimpleNamespace(id='abc12345', name='abc12345', cid=1)
+        mock_load.return_value = (_competition(), cls, RUNNERS, course)
+        from results.views import score_graph_analysis
+        resp = score_graph_analysis(_rf(), cid=1, class_id='abc12345')
+        assert resp is mock_render.return_value
+        _, template, ctx = mock_render.call_args[0]
+        assert template == 'results/score_graph.html'
+        assert ctx['course'] is course
+        # URL de heatmap en mode circuit
+        assert 'course/abc12345/score-heatmap' in ctx['heatmap_url']
+        # contrôles du circuit pris dans control_name_map + runners_data
+        assert ctx['runners_data']
+        assert ctx['graph_data']['edges']
+
+    @patch('results.views._is_relay', return_value=False)
+    @patch('results.views.is_score_race', return_value=True)
+    @patch('results.views.get_radio_map', return_value=RADIO_MAP)
+    @patch('results.views.get_org_map', return_value={1: 'COLE'})
+    @patch('results.views._load_class_context')
+    @patch('results.views.render')
+    def test_efficacite_mode_circuit(self, mock_render, mock_load, *_):
+        course = self._course()
+        cls = SimpleNamespace(id='abc12345', name='abc12345', cid=1)
+        mock_load.return_value = (_competition(), cls, RUNNERS, course)
+        from results.views import score_efficiency_analysis
+        resp = score_efficiency_analysis(_rf(), cid=1, class_id='abc12345')
+        assert resp is mock_render.return_value
+        _, template, ctx = mock_render.call_args[0]
+        assert template == 'results/score_efficiency.html'
+        assert ctx['rows'][0]['score'] >= ctx['rows'][1]['score']
+
+
+class TestScoreHeatmapTriPerte:
+    @patch('results.views._is_relay', return_value=False)
+    @patch('results.views.is_score_race', return_value=True)
+    @patch('results.views.get_radio_map', return_value=RADIO_MAP)
+    @patch('results.views.get_class_controls',
+           return_value=([{'ctrl_id': 31, 'ctrl_name': '31'},
+                          {'ctrl_id': 32, 'ctrl_name': '222 (3p)'},
+                          {'ctrl_id': 33, 'ctrl_name': '33 (5p)'}],
+                         {31: '31', 32: '222 (3p)', 33: '33 (5p)'}))
+    @patch('results.views.get_org_map', return_value={1: 'COLE'})
+    @patch('results.views.render')
+    @patch('results.views.get_object_or_404')
+    @patch('results.views.Mopcompetitor')
+    def test_tri_perte(self, MockComp, mock_get404, mock_render, *_):
+        _patch_common(mock_get404, None)
+        MockComp.objects.filter.return_value = RUNNERS
+        from results.views import score_heatmap_analysis
+        resp = score_heatmap_analysis(_rf('/?tri=perte'), cid=1, class_id=10)
+        assert resp is mock_render.return_value
+        _, _, ctx = mock_render.call_args[0]
+        assert ctx['tri'] == 'perte'
+        ok_rows = [r for r in ctx['rows'] if r['is_ok']]
+        losses = [r['total_loss'] for r in ok_rows]
+        assert losses == sorted(losses)   # tri par perte croissante
+
+
+class TestApiScoreBehind:
+    @patch('results.views.is_score_race', return_value=True)
+    @patch('results.views.get_org_map', return_value={1: 'COLE'})
+    @patch('results.views.get_class_controls', return_value=([], {}))
+    @patch('results.views.get_radio_map', return_value={})
+    @patch('results.views.Mopcompetitor')
+    def test_ecart_en_points(self, MockComp, *_):
+        """API : l'écart au leader s'affiche en points en course au score."""
+        c1 = SimpleNamespace(id=1, name='A', org=1, cls=10, stat=STAT_OK,
+                             st=378000, rt=3000, is_ok=True, score=68, penalty=0)
+        c2 = SimpleNamespace(id=2, name='B', org=1, cls=10, stat=STAT_OK,
+                             st=378000, rt=2000, is_ok=True, score=60, penalty=2)
+        MockComp.objects.filter.return_value = [c1, c2]
+        from results.views import api_class_results
+        data = _json.loads(api_class_results(_rf(), cid=1, class_id=10).content)
+        by_rank = {r['rank']: r for r in data['results']}
+        assert by_rank[1]['behind'] == ''        # leader : pas d'écart
+        assert by_rank[2]['behind'] == '-8 pts'  # 68 - 60
+
+
+class TestApiScoreBehindEgalite:
+    @patch('results.views.is_score_race', return_value=True)
+    @patch('results.views.get_org_map', return_value={1: 'COLE'})
+    @patch('results.views.get_class_controls', return_value=([], {}))
+    @patch('results.views.get_radio_map', return_value={})
+    @patch('results.views.Mopcompetitor')
+    def test_egalite_points_ecart_en_temps(self, MockComp, *_):
+        """Égalité de points : l'écart au leader s'affiche en temps (+MM:SS)."""
+        c1 = SimpleNamespace(id=1, name='A', org=1, cls=10, stat=STAT_OK,
+                             st=378000, rt=3000, is_ok=True, score=68, penalty=0)
+        c2 = SimpleNamespace(id=2, name='B', org=1, cls=10, stat=STAT_OK,
+                             st=378000, rt=4000, is_ok=True, score=68, penalty=0)
+        MockComp.objects.filter.return_value = [c1, c2]
+        from results.views import api_class_results
+        data = _json.loads(api_class_results(_rf(), cid=1, class_id=10).content)
+        by_rank = {r['rank']: r for r in data['results']}
+        assert by_rank[1]['behind'] == ''
+        # même score → pas d'écart de points, mais écart en temps (4000-3000)
+        assert by_rank[2]['behind'] == '+01:40'
+
+
+class TestScoreHeatmapCourseMode:
+    @patch('results.views._is_relay', return_value=False)
+    @patch('results.views.is_score_race', return_value=True)
+    @patch('results.views.get_radio_map', return_value=RADIO_MAP)
+    @patch('results.views.get_org_map', return_value={1: 'COLE'})
+    @patch('results.views._load_class_context')
+    @patch('results.views.render')
+    def test_heatmap_mode_circuit(self, mock_render, mock_load, *_):
+        course = {
+            'hash': 'abc12345', 'class_ids': [10], 'classes': [],
+            'display_name': 'H21',
+            'control_name_map': {31: '31', 32: '222 (3p)', 33: '33 (5p)'},
+            'controls_seq': [{'ctrl_id': 31, 'ctrl_name': '31'},
+                             {'ctrl_id': 32, 'ctrl_name': '222 (3p)'},
+                             {'ctrl_id': 33, 'ctrl_name': '33 (5p)'}],
+        }
+        cls = SimpleNamespace(id='abc12345', name='abc12345', cid=1)
+        mock_load.return_value = (_competition(), cls, RUNNERS, course)
+        from results.views import score_heatmap_analysis
+        resp = score_heatmap_analysis(_rf(), cid=1, class_id='abc12345')
+        assert resp is mock_render.return_value
+        _, template, ctx = mock_render.call_args[0]
+        assert template == 'results/score_heatmap.html'
+        assert ctx['course'] is course
+        assert len(ctx['columns']) == 5   # 5 déroulés (cf. compute_heatmap)
