@@ -150,7 +150,7 @@
   {% block page_header %}{% endblock %}
 
   <main class="py-4">
-    <div class="container">
+    <div class="{% block main_container_class %}container{% endblock %}">
       {% if messages %}
         {% for msg in messages %}
           <div class="alert alert-{{ msg.tags }} alert-dismissible fade show" role="alert">

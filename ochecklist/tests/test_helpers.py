@@ -12,6 +12,7 @@ Couvre :
 import base64
 import gzip
 import hashlib
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -258,3 +259,60 @@ class TestVerifyContentDigest:
             assert verify_content_digest(
                 self.BODY, 'sha-256=YWJjZA=='
             ) is False
+
+
+# ─── Tests résolution config (jeton / code) et relais MIP ─────────────────────
+
+class TestConfigResolution:
+    """_config_for_token / _config_for_code / _competition_for_config."""
+
+    def test_config_for_token_recherche_par_token(self):
+        with patch.object(ochecklist_views, 'get_object_or_404') as m:
+            cfg = ochecklist_views._config_for_token('tok-abc')
+        m.assert_called_once_with(
+            ochecklist_views.CompetitionConfig, ochecklist_token='tok-abc')
+        assert cfg is m.return_value
+
+    def test_config_for_token_404_propage(self):
+        from django.http import Http404
+        with patch.object(ochecklist_views, 'get_object_or_404',
+                          side_effect=Http404):
+            with pytest.raises(Http404):
+                ochecklist_views._config_for_token('inconnu')
+
+    def test_config_for_code_normalise_le_code(self):
+        with patch.object(ochecklist_views, 'get_object_or_404') as m:
+            ochecklist_views._config_for_code('  K7M2P9XD ')
+        m.assert_called_once_with(
+            ochecklist_views.CompetitionConfig, ochecklist_code='k7m2p9xd')
+
+    def test_normalize_code_none_et_vide(self):
+        assert ochecklist_views.normalize_ochecklist_code(None) == ''
+        assert ochecklist_views.normalize_ochecklist_code('   ') == ''
+        assert ochecklist_views.normalize_ochecklist_code('Ab9') == 'ab9'
+
+    def test_competition_for_config(self):
+        with patch.object(ochecklist_views, 'Mopcompetition') as M:
+            out = ochecklist_views._competition_for_config(
+                SimpleNamespace(cid=7))
+        M.objects.filter.assert_called_once_with(cid=7, id=1)
+        assert out is M.objects.filter.return_value.first.return_value
+
+
+class TestRelayToMip:
+    """_relay_to_mip ne doit jamais faire échouer le traitement d'un rapport."""
+
+    def test_relay_ok_appelle_relay_updates(self):
+        report = SimpleNamespace(id=12)
+        with patch('meosmip.relay.relay_updates') as m:
+            ochecklist_views._relay_to_mip(report, 42)
+        m.assert_called_once_with(12, 42)
+
+    def test_relay_en_echec_ne_propage_pas(self, caplog):
+        import logging
+        report = SimpleNamespace(id=12)
+        with patch('meosmip.relay.relay_updates',
+                   side_effect=RuntimeError('table absente')):
+            with caplog.at_level(logging.ERROR):
+                ochecklist_views._relay_to_mip(report, 42)   # ne lève rien
+        assert 'relais MIP impossible' in caplog.text

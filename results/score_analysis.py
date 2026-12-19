@@ -74,6 +74,115 @@ def build_legs_by_runner(runners, radio_map):
     }
 
 
+def compute_splits_chronological(runner_id, controls_seq, radio_map):
+    """Temps intermédiaires d'un coureur en course au score, dans l'ordre
+    réel des poinçonnements (chronologique).
+
+    L'ordre des postes n'étant pas imposé, les tronçons sont calculés entre
+    poinçons successifs **dans le temps** : les temps d'interposte ne sont
+    jamais négatifs. Chaque cellule porte en outre ``ctrl_id``, utilisé pour
+    les meilleurs temps / rangs par poste (cf. ``mark_score_splits``).
+
+    Args:
+        runner_id: identifiant du coureur.
+        controls_seq: liste des postes du circuit (``ctrl_id``/``ctrl_name``),
+            utilisée uniquement pour les libellés.
+        radio_map: ``{runner_id: {ctrl_id: rt}}`` (temps absolus, dixièmes).
+
+    Returns:
+        list de dicts (mêmes clés que ``services.compute_splits`` +
+        ``ctrl_id``), ordonnés par temps de poinçonnage croissant. Le
+        tronçon « Arrivée » n'est PAS ajouté (l'appelant le construit via
+        ``services.build_finish_split``).
+    """
+    from .models import format_time
+
+    radios = radio_map.get(runner_id, {})
+    names = {c['ctrl_id']: c['ctrl_name'] for c in controls_seq}
+    punches = sorted(
+        (t, ctrl_id) for ctrl_id, t in radios.items() if t is not None and t > 0
+    )
+    splits = []
+    prev = 0
+    for abs_t, ctrl_id in punches:
+        leg = abs_t - prev
+        splits.append({
+            'ctrl_id':   ctrl_id,
+            'ctrl_name': names.get(ctrl_id, str(ctrl_id)),
+            'abs_time':  format_time(abs_t),
+            'leg_time':  format_time(leg),
+            'leg_raw':   leg,
+            'abs_raw':   abs_t,
+            'neg_leg':   False,
+            'is_best':   False,
+            'leg_rank':  None,
+            'abs_rank':  None,
+        })
+        prev = abs_t
+    return splits
+
+
+def mark_score_splits(finishers, all_results):
+    """Meilleur temps et rangs **par poste** (course au score).
+
+    L'ordre des postes varie d'un coureur à l'autre : on ne compare pas les
+    tronçons par position dans la ligne (comme ``mark_best_splits`` /
+    ``rank_splits``), mais par poste (``ctrl_id`` de chaque cellule).
+    """
+    from .services import build_rank_map
+
+    fin_by_ctrl = {}
+    for c in finishers:
+        for sp in c.splits:
+            cid_ = sp.get('ctrl_id')
+            if cid_ is not None:
+                fin_by_ctrl.setdefault(cid_, []).append((c.id, sp))
+    stats = {}
+    for cid_, items in fin_by_ctrl.items():
+        leg_times = sorted(
+            (sp['leg_raw'], rid) for rid, sp in items
+            if sp['leg_raw'] is not None and sp['leg_raw'] > 0
+        )
+        abs_times = sorted(
+            (sp['abs_raw'], rid) for rid, sp in items
+            if sp['abs_raw'] is not None
+        )
+        stats[cid_] = {
+            'best': leg_times[0][0] if leg_times else None,
+            'leg_rank': build_rank_map(leg_times),
+            'abs_rank': build_rank_map(abs_times),
+        }
+    for c in all_results:
+        for sp in c.splits:
+            st = stats.get(sp.get('ctrl_id'))
+            if st is None:
+                continue
+            if st['best'] is not None and sp['leg_raw'] == st['best']:
+                sp['is_best'] = True
+            sp['leg_rank'] = st['leg_rank'].get(c.id)
+            sp['abs_rank'] = st['abs_rank'].get(c.id)
+
+
+def build_runner_paths(legs_by_runner):
+    """Chemin ordonné des nœuds visités par chaque coureur.
+
+    Args:
+        legs_by_runner: ``{runner_id: [legs]}`` (cf. ``build_legs_by_runner``).
+
+    Returns:
+        ``{runner_id: [node_id, ...]}`` — du départ (``START_NODE``) aux
+        postes poinçonnés dans l'ordre, jusqu'à l'arrivée (``FINISH_NODE``)
+        quand le tronçon final existe ; liste vide sans aucun tronçon.
+    """
+    paths = {}
+    for rid, legs in legs_by_runner.items():
+        if legs:
+            paths[rid] = [legs[0]['from']] + [leg['to'] for leg in legs]
+        else:
+            paths[rid] = []
+    return paths
+
+
 def compute_leg_stats(legs_by_runner):
     """Statistiques par déroulé, agrégées sur tous les coureurs.
 

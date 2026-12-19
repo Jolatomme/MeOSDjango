@@ -7,6 +7,7 @@ import pytest
 from django.test import RequestFactory, override_settings
 
 from meosmip.models import MipUpdate
+from meosmip import views as mip_views
 from meosmip.views import mip_updates
 from results.models import STAT_DNS, STAT_OK
 
@@ -283,3 +284,22 @@ class TestMipEntries:
         rows = [_row(5, competitor_id=7, card='456')]
         response, _ = self._call(factory, rows, [_competitor(id=7)])
         assert response['Content-Type'] == 'text/xml; charset=utf-8'
+
+
+class TestGroupRows:
+    """_group_rows : regroupement par concurrent, dernière valeur conservée."""
+
+    def test_garde_le_nom_de_la_ligne(self):
+        rows = [
+            _row(5, competitor_id=7, kind=MipUpdate.KIND_CARD, card='456',
+                 name='Bob'),
+            _row(6, competitor_id=7, kind=MipUpdate.KIND_STATUS, status='NS'),
+        ]
+        grouped = mip_views._group_rows(rows)
+        assert grouped[7]['card'] == '456'
+        assert grouped[7]['status'] == 'NS'
+        assert grouped[7]['name'] == 'Bob'      # nom de la ligne conservé
+
+    def test_sans_nom_laisse_vide(self):
+        grouped = mip_views._group_rows([_row(5, name='')])
+        assert grouped[1]['name'] == ''

@@ -944,9 +944,11 @@ class TestClassResultsScoreRace:
                    return_value=(self.CONTROLS, self.NAMES)), \
              patch('results.views.get_radio_map', return_value=radio_map), \
              patch('results.views.compute_splits', return_value=[]), \
+             patch('results.views.compute_splits_chronological', return_value=[]), \
              patch('results.views.compute_error_estimates', return_value={}), \
              patch('results.views.mark_best_splits'), \
              patch('results.views.rank_splits'), \
+             patch('results.views.mark_score_splits'), \
              patch('results.views.render') as mock_render:
             MockTeam.objects.filter.return_value.exists.return_value = False
             MockComp.objects.filter.return_value = competitors
@@ -970,14 +972,15 @@ class TestClassResultsScoreRace:
         assert ctx['score_race'] is True
         assert ctx['results_colspan'] == 6
 
-    def test_temps_negatifs_desactives(self):
-        """Course au score : aucun diagnostic ni marqueur de temps négatif,
-        et ``compute_splits`` reçoit ``detect_negatives=False``."""
+    def test_splits_chronologiques_pas_de_temps_negatif(self):
+        """Course au score : les splits viennent de ``compute_splits_chronological``
+        (postes dans l'ordre réel des poinçonnements, jamais de temps négatif) ;
+        ``compute_splits`` n'est pas appelé et aucun diagnostic de temps négatif."""
         warning = {'count': 1, 'kind': 'single',
                    'message': '1 coureur…', 'tooltip': 'Temps négatif'}
         c = make_competitor(1, rt=500)
-        split = {'ctrl_name': '31', 'leg_time': '-00:50', 'leg_raw': -500,
-                 'abs_raw': 1000, 'neg_leg': False}
+        split = {'ctrl_id': 31, 'ctrl_name': '31', 'leg_time': '0:50',
+                 'leg_raw': 500, 'abs_raw': 500, 'neg_leg': False}
         comp = make_competition(); cls = make_cls()
         with patch('results.views.Mopteam') as MockTeam, \
              patch('results.views.Mopcompetitor') as MockComp, \
@@ -988,12 +991,14 @@ class TestClassResultsScoreRace:
              patch('results.views.is_score_race', return_value=True), \
              patch('results.views.get_class_controls',
                    return_value=(self.CONTROLS, self.NAMES)), \
-             patch('results.views.get_radio_map', return_value={}), \
-             patch('results.views.compute_splits',
-                   return_value=[split]) as mock_splits, \
+             patch('results.views.get_radio_map', return_value={1: {31: 500}}), \
+             patch('results.views.compute_splits') as mock_splits, \
+             patch('results.views.compute_splits_chronological',
+                   return_value=[split]) as mock_chrono, \
              patch('results.views.compute_error_estimates', return_value={}), \
-             patch('results.views.mark_best_splits'), \
-             patch('results.views.rank_splits'), \
+             patch('results.views.mark_best_splits') as mock_best, \
+             patch('results.views.rank_splits') as mock_rank, \
+             patch('results.views.mark_score_splits') as mock_mscore, \
              patch('results.views.get_negative_time_stats',
                    return_value=warning) as mock_stats, \
              patch('results.views.render') as mock_render:
@@ -1002,10 +1007,53 @@ class TestClassResultsScoreRace:
             from results.views import class_results
             class_results(rf_get(), cid=1, class_id=10)
             mock_stats.assert_not_called()
-            assert mock_splits.call_args.kwargs['detect_negatives'] is False
+            mock_splits.assert_not_called()          # pas l'ordre du circuit
+            mock_chrono.assert_called()              # ordre chronologique
+            mock_best.assert_not_called()            # marquage par poste à la place
+            mock_rank.assert_not_called()
+            mock_mscore.assert_called_once()
             _, _, ctx = mock_render.call_args[0]
             assert ctx['neg_time_warning'] is None
             assert ctx['results'][0].neg_time is False
+            # le tronçon arrivée porte ctrl_id=FINISH_NODE (marquage par poste)
+            assert ctx['results'][0].splits[-1]['ctrl_id'] == 'finish'
+
+    def test_erreur_estimee_rattachee_par_ctrl_id(self):
+        """Course au score : l'estimation d'erreur du tronçon arrivée est
+        rattachée via ctrl_id=finish (et non à l'index de la ligne)."""
+        c = make_competitor(1, rt=5000)
+        split = {'ctrl_id': 31, 'ctrl_name': '31', 'leg_time': '01:40',
+                 'leg_raw': 1000, 'abs_raw': 1000, 'neg_leg': False}
+        errs = [{'error_time': 5, 'error_pct': 1},        # poste 31
+                {'error_time': None, 'error_pct': None},  # poste 32 (non couru)
+                {'error_time': 9, 'error_pct': 2}]        # tronçon arrivée (index 2 = len(controls_seq))
+        comp = make_competition(); cls = make_cls()
+        with patch('results.views.Mopteam') as MockTeam, \
+             patch('results.views.Mopcompetitor') as MockComp, \
+             patch('results.views.get_object_or_404', side_effect=[comp, cls]), \
+             patch('results.views._get_adjacent_classes',
+                   return_value=(None, None, [])), \
+             patch('results.views.get_org_map', return_value={}), \
+             patch('results.views.is_score_race', return_value=True), \
+             patch('results.views.get_class_controls',
+                   return_value=(self.CONTROLS, self.NAMES)), \
+             patch('results.views.get_radio_map', return_value={1: {31: 1000}}), \
+             patch('results.views.compute_splits_chronological',
+                   return_value=[split]), \
+             patch('results.views.compute_error_estimates',
+                   return_value={1: errs}), \
+             patch('results.views.mark_score_splits'), \
+             patch('results.views.render') as mock_render:
+            MockTeam.objects.filter.return_value.exists.return_value = False
+            MockComp.objects.filter.return_value = [c]
+            from results.views import class_results
+            class_results(rf_get(), cid=1, class_id=10)
+            _, _, ctx = mock_render.call_args[0]
+            sp31, fin = ctx['results'][0].splits
+            assert sp31['ctrl_id'] == 31
+            assert sp31['error_time'] == 5
+            assert fin['ctrl_id'] == 'finish'
+            assert fin['error_time'] == 9
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -3330,3 +3378,59 @@ class TestResolveClassId:
                 .first.return_value = None
             with pytest.raises(Http404):
                 _resolve_class_id(1, 'H21')
+
+
+class TestCompetitorDetailScoreRace:
+    """Fiche coureur en course au score : splits chronologiques + marquage par poste."""
+
+    CHRONO_SPLIT = {'ctrl_id': 31, 'ctrl_name': '31', 'abs_time': '01:40',
+                    'leg_time': '01:40', 'leg_raw': 1000, 'abs_raw': 1000,
+                    'neg_leg': False, 'is_best': False,
+                    'leg_rank': None, 'abs_rank': None}
+
+    def _run(self, member=None, is_score=True):
+        comp = make_competition()
+        c = make_competitor(1, rt=5000)
+        with patch('results.views.compute_splits_chronological',
+                   side_effect=lambda *a, **k: [dict(self.CHRONO_SPLIT)]) as mock_chrono, \
+             patch('results.views.compute_splits',
+                   return_value=[{'ctrl_name': 'P31', 'abs_raw': 1000,
+                                  'leg_raw': 1000, 'neg_leg': False}]) as mock_splits, \
+             patch('results.views.run_controls_only',
+                   side_effect=lambda seq, radios: seq) as mock_rco, \
+             patch('results.views.is_score_race', return_value=is_score), \
+             patch('results.views.get_radio_map', return_value={1: {31: 1000}}), \
+             patch('results.views.get_class_controls',
+                   return_value=([{'ctrl_id': 31, 'ctrl_name': '31'}], {31: '31'})), \
+             patch('results.views.Moporganization') as MockOrg, \
+             patch('results.views.Mopclass') as MockClass, \
+             patch('results.views.Mopteammember') as MockTM, \
+             patch('results.views.Mopcompetitor') as MockComp, \
+             patch('results.views.render') as mock_render, \
+             patch('results.views.get_object_or_404',
+                   side_effect=[comp, c]):
+            MockComp.objects.filter.return_value = [c]
+            MockTM.objects.filter.return_value.first.return_value = member
+            MockOrg.objects.filter.return_value.first.return_value = None
+            MockClass.objects.filter.return_value.first.return_value = MagicMock()
+            from results.views import competitor_detail
+            competitor_detail(rf_get(), cid=1, competitor_id=1)
+            return mock_render, mock_chrono, mock_splits, mock_rco
+
+    def test_fiche_score_splits_chronologiques(self):
+        mock_render, mock_chrono, mock_splits, _ = self._run(member=None, is_score=True)
+        mock_splits.assert_not_called()       # pas l'ordre du circuit
+        assert mock_chrono.call_count >= 1    # ordre réel des poinçonnements
+        _, _, ctx = mock_render.call_args[0]
+        last = ctx['splits'][-1]
+        assert last['ctrl_name'] == 'Arrivée'
+        assert last['ctrl_id'] == 'finish'    # pour le marquage par poste
+        assert last['leg_raw'] == 4000        # 5000 - 1000
+
+    def test_fiche_membre_relais_fourche(self):
+        """Membre d'équipe relais : seuls les postes qu'il a courus sont gardés."""
+        member = MagicMock(leg=1)
+        mock_render, mock_chrono, mock_splits, mock_rco = self._run(
+            member=member, is_score=False)
+        mock_rco.assert_called_once()         # run_controls_only appelé
+        assert mock_splits.called             # branche linéaire classique

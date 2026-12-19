@@ -45,8 +45,9 @@ from .services import (
 )
 from .score_analysis import (
     START_NODE, FINISH_NODE,
-    build_legs_by_runner, compute_heatmap,
+    build_legs_by_runner, build_runner_paths, compute_heatmap,
     build_graph_data, compute_efficiency,
+    compute_splits_chronological, mark_score_splits,
 )
 from .nat_flags import nat_display_code, nat_flag_url
 
@@ -362,29 +363,53 @@ def class_results(request, cid, class_id):
         attested     = attested_ctrls(radio_map)
 
         for c in results:
-            prestart = set() if score_race else detect_prestart_ctrls(
-                c, controls_seq, radio_map, attested)
-            c.splits = compute_splits(
-                c.id, controls_seq, radio_map, prestart,
-                detect_negatives=not score_race)
+            if score_race:
+                # Course au score : postes dans l'ordre réel des poinçonnements
+                # (chronologique) → jamais de temps d'interposte négatif
+                c.splits = compute_splits_chronological(
+                    c.id, controls_seq, radio_map)
+            else:
+                prestart = detect_prestart_ctrls(c, controls_seq, radio_map, attested)
+                c.splits = compute_splits(
+                    c.id, controls_seq, radio_map, prestart,
+                    detect_negatives=True)
 
         # Ajout du tronçon arrivée pour tous (cohérence mark_best_splits / rank_splits)
         for c in results:
             last_abs = c.splits[-1]['abs_raw'] if c.splits else None
-            c.splits.append(build_finish_split(
-                c.rt, last_abs, detect_negatives=not score_race))
+            fin = build_finish_split(
+                c.rt, last_abs, detect_negatives=not score_race)
+            if score_race:
+                fin['ctrl_id'] = FINISH_NODE
+            c.splits.append(fin)
             c.neg_time = any(sp.get('neg_leg') for sp in c.splits)
 
-        mark_best_splits(finishers, results)
-        rank_splits(finishers, results)
+        if score_race:
+            # meilleur temps / rangs par poste (l'ordre varie selon les coureurs)
+            mark_score_splits(finishers, results)
+        else:
+            mark_best_splits(finishers, results)
+            rank_splits(finishers, results)
 
         error_map = {}
         if controls_seq and finishers:
             error_map = compute_error_estimates(finishers, controls_seq, radio_map)
             for c in results:
                 errs = error_map.get(c.id, [])
-                for idx, sp in enumerate(c.splits):
-                    e = errs[idx] if idx < len(errs) else None
+                if score_race:
+                    # splits chronologiques : l'estimation d'erreur se rattache
+                    # au poste via ctrl_id, pas à l'index dans la ligne
+                    by_ctrl = {
+                        controls_seq[j]['ctrl_id']: errs[j]
+                        for j in range(min(len(controls_seq), len(errs)))
+                    }
+                    if len(errs) > len(controls_seq):
+                        by_ctrl[FINISH_NODE] = errs[len(controls_seq)]
+                    pairs = ((by_ctrl.get(sp.get('ctrl_id')), sp) for sp in c.splits)
+                else:
+                    pairs = ((errs[idx] if idx < len(errs) else None, sp)
+                             for idx, sp in enumerate(c.splits))
+                for e, sp in pairs:
                     sp['error_time'] = round(e['error_time']) if e and e['error_time'] is not None else None
                     sp['error_pct']  = round(e['error_pct']) if e and e['error_pct'] is not None else None
 
@@ -468,18 +493,25 @@ def competitor_detail(request, cid, competitor_id):
         # Fourches : n'afficher que les postes poinçonnés par CE coureur.
         if member is not None:
             controls_seq = run_controls_only(controls_seq, radio_map.get(competitor_id, {}))
-        prestart = set() if score_race else detect_prestart_ctrls(
-            competitor, controls_seq, radio_map, attested)
-        splits = compute_splits(
-            competitor_id, controls_seq, radio_map, prestart,
-            detect_negatives=not score_race)
+        if score_race:
+            # Course au score : postes dans l'ordre réel des poinçonnements
+            splits = compute_splits_chronological(
+                competitor_id, controls_seq, radio_map)
+        else:
+            prestart = detect_prestart_ctrls(competitor, controls_seq, radio_map, attested)
+            splits = compute_splits(
+                competitor_id, controls_seq, radio_map, prestart,
+                detect_negatives=True)
         # Tronçon arrivée : tout coureur avec un temps de course a franchi la
         # ligne, y compris les non-classés (PM/DQ/OT…) — le temps est alors
         # visible sur sa fiche, sans valeur de classement.
         if splits and competitor.rt > 0:
             last_abs = splits[-1]['abs_raw']
-            splits.append(build_finish_split(
-                competitor.rt, last_abs, detect_negatives=not score_race))
+            fin = build_finish_split(
+                competitor.rt, last_abs, detect_negatives=not score_race)
+            if score_race:
+                fin['ctrl_id'] = FINISH_NODE
+            splits.append(fin)
         competitor.neg_time = any(sp.get('neg_leg') for sp in splits)
 
         # Fiche v2 : rang au poste (cumulé) + meilleur tronçon de la catégorie,
@@ -493,18 +525,28 @@ def competitor_detail(request, cid, competitor_id):
             try:
                 finishers, _, leader_time = rank_finishers(class_competitors)
                 for c in class_competitors:
-                    c_prestart = set() if score_race else detect_prestart_ctrls(
-                        c, controls_seq, radio_map, attested)
-                    c.splits = compute_splits(
-                        c.id, controls_seq, radio_map, c_prestart,
-                        detect_negatives=not score_race)
+                    if score_race:
+                        c.splits = compute_splits_chronological(
+                            c.id, controls_seq, radio_map)
+                    else:
+                        c_prestart = detect_prestart_ctrls(
+                            c, controls_seq, radio_map, attested)
+                        c.splits = compute_splits(
+                            c.id, controls_seq, radio_map, c_prestart,
+                            detect_negatives=True)
                     _rt = getattr(c, 'rt', None)
                     if c.splits and isinstance(_rt, int) and not isinstance(_rt, bool) and _rt > 0:
-                        c.splits.append(build_finish_split(
+                        fin = build_finish_split(
                             _rt, c.splits[-1]['abs_raw'],
-                            detect_negatives=not score_race))
-                mark_best_splits(finishers, class_competitors)
-                rank_splits(finishers, class_competitors)
+                            detect_negatives=not score_race)
+                        if score_race:
+                            fin['ctrl_id'] = FINISH_NODE
+                        c.splits.append(fin)
+                if score_race:
+                    mark_score_splits(finishers, class_competitors)
+                else:
+                    mark_best_splits(finishers, class_competitors)
+                    rank_splits(finishers, class_competitors)
                 class_rank_total = len(finishers)
                 mine = next((c for c in class_competitors if c.id == competitor_id), None)
                 if mine is not None:
@@ -1948,9 +1990,11 @@ def score_graph_analysis(request, cid, class_id):
     """Graphe orienté des postes (course au score).
 
     Nœuds = postes (+ départ, arrivée), arcs = déroulés réellement parcourus
-    par au moins un coureur (épaisseur = nombre de coureurs, libellé = meilleur
-    temps / temps médian). Le clic sur un arc renvoie vers la heatmap filtrée
-    sur ce tronçon.
+    par au moins un coureur (épaisseur uniforme ; le survol affiche le
+    nombre de coureurs, le meilleur temps et le temps médian). Le clic sur
+    un arc renvoie vers la heatmap filtrée sur ce tronçon. ``runners_data``
+    fournit le chemin de chaque coureur (départ → postes → arrivée) pour le
+    sélecteur qui trace le cheminement sur le graphe côté client.
     """
     competition, cls, competitors, course = _load_class_context(cid, class_id)
     if not _score_race_for(cid, cls, course):
@@ -1960,8 +2004,10 @@ def score_graph_analysis(request, cid, class_id):
 
     if course is not None:
         control_name_map = course.get('control_name_map', {})
+        controls_seq = [{'ctrl_id': k, 'ctrl_name': v}
+                        for k, v in control_name_map.items()]
     else:
-        _, control_name_map = get_class_controls(cid, cls.id)
+        controls_seq, control_name_map = get_class_controls(cid, cls.id)
     radio_map = get_radio_map(cid, [c.id for c in competitors])
 
     partial, n_ok, n_total = _partial_analysis_info(competitors)
@@ -1981,6 +2027,24 @@ def score_graph_analysis(request, cid, class_id):
         edge['best_fmt'] = format_time(edge['best'])
         edge['median_fmt'] = format_time(round(edge['median']))
 
+    # Chemin de chaque coureur (sélecteur + tracé sur le graphe côté JS)
+    org_map = get_org_map(cid)
+    runner_paths = build_runner_paths(legs_by_runner)
+    runners_data = []
+    for c in competitors:
+        score = entry_score(c, controls_seq, control_name_map, radio_map)
+        rt = getattr(c, 'rt', None)
+        is_ok = bool(getattr(c, 'is_ok', False))
+        runners_data.append({
+            'id': c.id,
+            'name': c.name,
+            'org': org_map.get(c.org, ''),
+            'score': score,
+            'rt_fmt': format_time(rt) if (is_ok and rt and rt > 0) else '',
+            'path': runner_paths.get(c.id, []),
+        })
+    runners_data.sort(key=lambda r: r['name'].lower())
+
     if course is not None:
         heatmap_url = reverse('results:course_score_heatmap', args=[cid, class_id])
     else:
@@ -1990,6 +2054,7 @@ def score_graph_analysis(request, cid, class_id):
     return render(request, 'results/score_graph.html', {
         'competition': competition, 'cls': cls, 'course': course,
         'graph_data': graph,
+        'runners_data': runners_data,
         'heatmap_url': heatmap_url,
         'n_nodes': len(graph['nodes']), 'n_edges': len(graph['edges']),
         'n_runners': len(competitors),
