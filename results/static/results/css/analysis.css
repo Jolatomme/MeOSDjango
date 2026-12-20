@@ -246,7 +246,13 @@
 .analysis-table .analysis-rank { width: 3rem; }
 
 @media (max-width: 767.98px) {
-  .analysis-table { table-layout: fixed; }
+  /* Le heatmap « Temps perdus » (score-heatmap) a un nombre variable de
+     colonnes de déroulés avec min-width par cellule : en table-layout fixed
+     elles seraient écrasées à quelques px et les en-têtes verticaux
+     (writing-mode) déborderaient → chevauchement. On le laisse en layout
+     auto : le tableau s'élargit et défile horizontalement (.table-responsive). */
+  .analysis-table:not(.score-heatmap) { table-layout: fixed; }
+  .analysis-table.score-heatmap { table-layout: auto; }
   .analysis-table .analysis-rank { width: 11%; }
   .analysis-table .analysis-runner { width: 30%; }
   .analysis-table .analysis-club { width: 19%; }
